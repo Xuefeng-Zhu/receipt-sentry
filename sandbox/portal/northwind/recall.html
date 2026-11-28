@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Northwind Strollers — Safety Recall Remedy Claim</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 2rem; }
+    .card { max-width: 680px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 2rem; box-shadow: 0 2px 8px rgba(15,23,42,0.06); }
+    .banner { background: #fef2f2; border-left: 4px solid #dc2626; padding: 0.75rem 1rem; margin-bottom: 1.5rem; font-size: 0.92rem; }
+    .field { margin-bottom: 1rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.35rem; font-size: 0.92rem; }
+    input[type="text"], input[type="email"], input[type="date"], select {
+      width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid #94a3b8; border-radius: 6px; font-size: 0.95rem;
+    }
+    .checkbox-row { display: flex; align-items: center; gap: 0.6rem; margin: 1.25rem 0; }
+    .checkbox-row label { margin: 0; font-weight: 500; }
+    button { background: #0f172a; color: #ffffff; border: none; padding: 0.75rem 1.4rem; border-radius: 6px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="banner">
+      <strong>SANDBOX RECALL NOTICE (SANDBOX-001):</strong> Northwind Glide Compact Travel Stroller (Model <code>NW-GLIDE-2025</code>). Stop using immediately due to folding hinge latch hazard.
+    </div>
+    <h1>Northwind Strollers Recall Remedy Claim</h1>
+    <p>Complete this form to register your recalled Northwind stroller for a free hinge repair kit or full refund.</p>
+
+    <form id="northwind-claim-form" method="post" action="/northwind/submit">
+      <div class="field">
+        <label for="full_name">Full Name</label>
+        <input id="full_name" name="full_name" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" required />
+      </div>
+
+      <div class="field">
+        <label for="address">Mailing Address</label>
+        <input id="address" name="address" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="model">Model Number</label>
+        <input id="model" name="model" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="serial_lot">Serial / Lot Number</label>
+        <input id="serial_lot" name="serial_lot" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="purchase_date">Purchase Date</label>
+        <input id="purchase_date" name="purchase_date" type="text" placeholder="YYYY-MM-DD" required />
+      </div>
+
+      <div class="field">
+        <label for="retailer">Retailer</label>
+        <input id="retailer" name="retailer" type="text" required />
+      </div>
+
+      <div class="field">
+        <label for="remedy_choice">Remedy Choice</label>
+        <select id="remedy_choice" name="remedy_choice">
+          <option value="refund">Full Refund</option>
+          <option value="repair_kit">Free Hinge Repair Kit</option>
+        </select>
+      </div>
+
+      <div class="checkbox-row">
+        <input id="consent" name="consent" type="checkbox" value="yes" required />
+        <label for="consent">I confirm I have stopped using the recalled stroller and the information above is accurate.</label>
+      </div>
+
+      <button id="submit-claim" type="submit">Submit Recall Claim</button>
+    </form>
+  </div>
+</body>
+</html>

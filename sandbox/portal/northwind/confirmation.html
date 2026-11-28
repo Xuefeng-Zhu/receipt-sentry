@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Northwind Strollers — Claim Confirmation</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f0fdf4; color: #14532d; padding: 2rem; }
+    .card { max-width: 640px; margin: 0 auto; background: #ffffff; border: 2px solid #22c55e; border-radius: 10px; padding: 2rem; }
+    .conf { font-size: 1.35rem; font-family: monospace; background: #dcfce7; padding: 0.6rem 1rem; border-radius: 6px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Recall Remedy Claim Submitted</h1>
+    <p>Thank you. Your Northwind Strollers recall claim has been recorded in the local sandbox.</p>
+    <p>Confirmation Number: <strong id="confirmation-number" class="conf">NW-CLM-PENDING</strong></p>
+    <p id="claim-summary"></p>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const claim = params.get("claim") || "NW-CLM-2026-SANDBOX";
+    document.getElementById("confirmation-number").textContent = claim;
+    const model = params.get("model") || "";
+    const remedy = params.get("remedy") || "refund";
+    document.getElementById("claim-summary").textContent =
+      `Registered model ${model} for remedy: ${remedy}.`;
+  </script>
+</body>
+</html>

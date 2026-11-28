@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Acme Kids Co. — Claim Confirmation</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #eff6ff; color: #1e3a8a; padding: 2rem; }
+    .card { max-width: 640px; margin: 0 auto; background: #ffffff; border: 2px solid #3b82f6; border-radius: 10px; padding: 2rem; }
+    .conf { font-size: 1.35rem; font-family: monospace; background: #dbeafe; padding: 0.6rem 1rem; border-radius: 6px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Acme Kids Co. Claim Received</h1>
+    <p>Confirmation Number: <strong id="confirmation-number" class="conf">ACME-CLM-PENDING</strong></p>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    document.getElementById("confirmation-number").textContent =
+      params.get("claim") || "ACME-CLM-2026-SANDBOX";
+  </script>
+</body>
+</html>

@@ -36,6 +36,10 @@ class PolicyDecision:
     reason: str
     redacted_payload: Any = None
 
+    @property
+    def allowed(self) -> bool:
+        return self.verdict.allowed
+
 
 class PolicyViolationError(RuntimeError):
     """Raised when PolicyGate blocks an action."""

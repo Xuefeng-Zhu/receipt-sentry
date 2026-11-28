@@ -43,7 +43,7 @@ def test_end_to_end_demo_pipeline_and_cli_verify_replay(
 
     assert outcome.status == "COMPLETED"
     assert outcome.files_scanned == 6
-    assert outcome.inventory_count == 8
+    assert outcome.inventory_count == 9
     assert outcome.broken_records == []
 
     actionable_ids = {m.recall.recall_id for m in outcome.product_matches if m.actionable}

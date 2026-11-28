@@ -126,6 +126,8 @@ class _SafeHTMLSanitizer(HTMLParser):
         self.chunks: list[str] = []
         self.flags: set[str] = set()
         self._skip_stack: list[str] = []
+        self._in_tr: int = 0
+        self._in_cell: int = 0
 
     def handle_comment(self, data: str) -> None:
         if data.strip():
@@ -165,10 +167,15 @@ class _SafeHTMLSanitizer(HTMLParser):
                 self._skip_stack.append(t)
             return
 
-        if t in BLOCK_TAGS:
+        if t == "tr":
+            self._in_tr += 1
             self.chunks.append("\n")
         elif t in ("td", "th"):
-            self.chunks.append(" | ")
+            if self._in_cell > 0 or (self.chunks and not self.chunks[-1].endswith("\n")):
+                self.chunks.append(" | ")
+            self._in_cell += 1
+        elif t in BLOCK_TAGS:
+            self.chunks.append("\n")
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
@@ -182,7 +189,7 @@ class _SafeHTMLSanitizer(HTMLParser):
         elif _is_hidden_style(attr_map.get("style", "")):
             self.flags.add("dropped_hidden_element")
         elif not self._skip_stack and t in ("br", "hr"):
-            self.chunks.append("\n")
+            self.chunks.append(" " if self._in_cell > 0 else "\n")
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
@@ -194,11 +201,22 @@ class _SafeHTMLSanitizer(HTMLParser):
                     if popped == t:
                         break
             return
-        if t in BLOCK_TAGS:
+        if t in ("td", "th"):
+            self._in_cell = max(0, self._in_cell - 1)
+        elif t == "tr":
+            self._in_tr = max(0, self._in_tr - 1)
             self.chunks.append("\n")
+        elif t in BLOCK_TAGS:
+            self.chunks.append(" " if self._in_cell > 0 else "\n")
 
     def handle_data(self, data: str) -> None:
-        if not self._skip_stack:
+        if self._skip_stack:
+            return
+        if self._in_tr > 0 and self._in_cell == 0 and not data.strip():
+            return
+        if self._in_cell > 0:
+            self.chunks.append(re.sub(r"\s+", " ", data))
+        else:
             self.chunks.append(data)
 
 

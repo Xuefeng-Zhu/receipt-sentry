@@ -91,11 +91,33 @@ def _norm_id(raw: str) -> str:
     return cleaned if len(cleaned) >= 4 else ""
 
 
+BRAND_GENERIC_NOUNS = frozenset(
+    {
+        "stroller",
+        "strollers",
+        "toy",
+        "toys",
+        "helmet",
+        "helmets",
+        "bag",
+        "bags",
+        "tool",
+        "tools",
+        "bouncer",
+        "bouncers",
+        "adapter",
+        "adapters",
+        "gear",
+        "products",
+    }
+)
+
+
 def _norm_brand_tokens(raw: str) -> set[str]:
     tokens = {
         t
         for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", raw.lower())
-        if len(t) >= 2 and t not in STOPWORDS
+        if len(t) >= 2 and t not in STOPWORDS and t not in BRAND_GENERIC_NOUNS
     }
     # Also include hyphen-joined and split variants (e.g., "che-us" -> "che-us", "che")
     expanded = set(tokens)

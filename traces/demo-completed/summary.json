@@ -1,0 +1,55 @@
+{
+  "run_id": "demo-20261128T194105Z-d4cd80",
+  "status": "COMPLETED",
+  "mode": "mock",
+  "files_scanned": 6,
+  "inventory_count": 9,
+  "deduplicated_count": 0,
+  "broken_records": [],
+  "product_matches": [
+    {
+      "tier": "CONFIRMED",
+      "score": 0.98,
+      "item": "CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)",
+      "recall_id": "CPSC-27096",
+      "actionable": true,
+      "review_queue": false
+    },
+    {
+      "tier": "CONFIRMED",
+      "score": 0.98,
+      "item": "Northwind Glide Compact Travel Stroller (Sage Green)",
+      "recall_id": "CPSC-SANDBOX-001",
+      "actionable": true,
+      "review_queue": false
+    }
+  ],
+  "vehicle_matches": [
+    "NHTSA-21V432000",
+    "NHTSA-21V768000",
+    "NHTSA-23V174000",
+    "NHTSA-23V431000",
+    "NHTSA-24V064000"
+  ],
+  "claims": [
+    {
+      "recall_id": "CPSC-27096",
+      "item_name": "CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)",
+      "portal_url": "https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys",
+      "status": "PARKED_FOR_APPROVAL",
+      "confirmation_number": "",
+      "screenshot_path": "",
+      "approval_file": "approvals/demo-20261128T194105Z-d4cd80_27096.json"
+    },
+    {
+      "recall_id": "CPSC-SANDBOX-001",
+      "item_name": "Northwind Glide Compact Travel Stroller (Sage Green)",
+      "portal_url": "http://127.0.0.1:8766/northwind/recall",
+      "status": "SUBMITTED_SANDBOX",
+      "confirmation_number": "NW-CLM-2026-7510DAD0",
+      "screenshot_path": "runs/demo-20261128T194105Z-d4cd80/claim_SANDBOX-001.png",
+      "approval_file": ""
+    }
+  ],
+  "final_trace_hash": "d14bd0b83422cbc05447a9bb6717092d51e47012be79d625157e0fc5cbeccba2"
+}

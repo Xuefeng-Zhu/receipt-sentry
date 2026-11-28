@@ -1,0 +1,13 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Recall Sentry//Agentware 2026//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:demo-20261128T194105Z-d4cd80@recall-sentry.local
+DTSTAMP:20261128T194106Z
+DTSTART:20261212T090000Z
+DTEND:20261212T093000Z
+SUMMARY:Recall Sentry: Check recall remedy / refund status
+DESCRIPTION:Verify recall refund/replacement kit arrived for: CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack) (CPSC-27096)\; Northwind Glide Compact Travel Stroller (Sage Green) (CPSC-SANDBOX-001)\; 5 NHTSA vehicle recall campaign(s)
+END:VEVENT
+END:VCALENDAR

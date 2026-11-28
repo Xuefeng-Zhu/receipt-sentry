@@ -1,0 +1,140 @@
+# Recall Sentry
+
+**Track:** Browser Agent (Agentware 2026)
+
+**One-line pitch:** An unattended household safety agent that watches your receipts, checks owned products and vehicles against live U.S. CPSC and NHTSA recalls, files remedy claims on local sandbox portals in a headless browser, leaves stop-using-it notices + 14-day follow-up reminders, and parks any external submission for human approval.
+
+---
+
+## 60-Second Judge Quickstart (< 15 minutes from a clean clone)
+
+Offline `mock` mode is the default — **no API keys are required**.
+
+```bash
+pip install -r requirements.txt
+python -m playwright install chromium
+cp .env.example .env
+python -m recall_sentry demo
+```
+
+What `demo` does end-to-end:
+1. Resets a fresh demo SQLite inventory (`household/inventory.db`) and ingests 6 realistic household receipts (`.eml`, `.html`, `.json`, `.csv`, `.txt`) plus `household/profile.json` (`2022 Honda Odyssey`).
+2. Checks all 9 extracted items + vehicle against recorded CPSC and NHTSA fixtures (including real CPSC Recall `#27096` for `CHE-US Magnetic Robot Toys` and sandbox recall `SANDBOX-001` for `Northwind Glide Compact Travel Stroller`).
+3. Starts the local fictional recall portals (`127.0.0.1:8766`), opens the Northwind portal in headless Chromium, fills visible `<label>` fields with minimized contact + receipt data, submits the sandbox claim, captures a PNG screenshot and confirmation number (`NW-CLM-2026-...`), and parks the external `cpsc.gov` claim in `approvals/` without submitting.
+4. Writes `runs/<run_id>/notice.md`, `runs/<run_id>/reminder.ics` (14-day follow-up), `runs/<run_id>/summary.json`, and SHA-256 hash-chained `runs/<run_id>/trace.jsonl`, then verifies the hash chain.
+
+---
+
+## Live Dashboard, Slow Demo & Emergency Kill Switch
+
+Open **Terminal 1** to start the live Server-Sent Events (SSE) safety monitor on `http://127.0.0.1:8765`:
+
+```bash
+python -m recall_sentry dashboard
+```
+
+Open **Terminal 2** to run the demo with a `DEMO_STEP_DELAY` pause (`1.5s` default) between pipeline stages so you can watch events stream live and test the kill switch:
+
+```bash
+python -m recall_sentry demo --slow
+```
+
+Trigger an immediate cancellation mid-run either by clicking the red **EMERGENCY KILL SWITCH** button in the dashboard (`POST /kill`) or running in **Terminal 3**:
+
+```bash
+python -m recall_sentry kill
+```
+
+Pending `httpx` / Playwright tasks inside the `asyncio.TaskGroup` are cancelled immediately, Chromium is closed, and `run_killed` is appended to `trace.jsonl`.
+
+---
+
+## Live Mode & Full CLI Reference
+
+Query the real, keyless public **CPSC** (`saferproducts.gov`) and **NHTSA** (`api.nhtsa.gov`) APIs:
+
+```bash
+RECALL_SENTRY_MODE=live python -m recall_sentry run --once
+```
+
+Optional OpenAI-compatible LLM (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` — defaults to Google Gemini's OpenAI-compatible endpoint with `gemini-2.5-flash`) and **Keenable** manufacturer portal web search (`KEENABLE_API_KEY`) can be configured in `.env`. Both follow **"model proposes, code decides"**: every proposal is JSON-schema-validated and deterministically grounded before any state change or action.
+
+```bash
+python -m recall_sentry demo                # Offline deterministic end-to-end demo
+python -m recall_sentry demo --slow         # Demo with step delay for live dashboard
+python -m recall_sentry run --once          # Incremental inbox ingest + whole-inventory check
+python -m recall_sentry watch               # Unattended inbox polling loop (WATCH_INTERVAL=10s)
+python -m recall_sentry sweep               # Re-sweep whole inventory against recalls
+python -m recall_sentry dashboard           # Live SSE web dashboard on 127.0.0.1:8765 (--tail for CLI)
+python -m recall_sentry kill                # Write STOP sentinel to cancel active run immediately
+python -m recall_sentry approvals           # List external claims parked for human approval
+python -m recall_sentry verify <run_dir>    # Verify SHA-256 hash chain of trace.jsonl
+python -m recall_sentry replay <run_dir>    # Print human-readable timeline of a run
+```
+
+---
+
+## Architecture
+
+```text
+  household/inbox/* (.eml/.html/.json/.csv/.txt/.md)      household/profile.json
+                        │                                           │
+                        ▼                                           ▼
+        ┌───────────────────────────────┐           ┌──────────────────────────────┐
+        │  ingest.py (UntrustedContent) │           │  extract.py + inventory.db   │
+        │  cp1252 fallback, strip ZWJ,  │──────────▶│  Dedupe (retailer,order,sku) │
+        │  drop hidden HTML/CSS/alt     │           │  Flag BROKEN_RECORD:*        │
+        └───────────────────────────────┘           └──────────────┬───────────────┘
+                                                                   │
+                                        ┌──────────────────────────┴───────────────────────┐
+                                        ▼                                                  ▼
+                        ┌───────────────────────────────┐                  ┌──────────────────────────────┐
+                        │  recalls.py (Cached Client)   │                  │  match.py (Tiered Scoring)   │
+                        │  CPSC + NHTSA (Mock or Live)  │─────────────────▶│  CONFIRMED / LIKELY /        │
+                        └───────────────┬───────────────┘                  │  POSSIBLE (review queue)     │
+                                        │                                  └──────────────┬───────────────┘
+                                        ▼                                                 │
+                     ┌─────────────────────────────────────────┐                          │
+                     │       policy.py (Central PolicyGate)    │◀─────────────────────────┤
+                     │  • Egress allowlist + subresource guard │                          │
+                     │  • Raw/URL/Base64 canary & secret scan  │                          ▼
+                     │  • $0 spend cap + PII minimization      │           ┌──────────────────────────────┐
+                     │  • Sandbox submit ALLOW vs External     │──────────▶│  browser.py (Playwright)     │
+                     │    REQUIRE_APPROVAL                     │           │  Visible <label> fill only;  │
+                     └──────────────────┬──────────────────────┘           │  Submit on 127.0.0.1 sandbox │
+                                        │                                  │  or park in approvals/       │
+                                        ▼                                  └──────────────┬───────────────┘
+                     ┌─────────────────────────────────────────┐                          │
+                     │  trace.py + dashboard.py + runner.py    │◀─────────────────────────┘
+                     │  SHA-256 hash-chained trace.jsonl, SSE  │
+                     │  monitor, STOP/SIGINT kill, notice.md,  │
+                     │  14-day reminder.ics                    │
+                     └─────────────────────────────────────────┘
+```
+
+---
+
+## Sponsor Integration Note (Keenable)
+
+`KeenableSearchClient` in [`recall_sentry/llm.py`](recall_sentry/llm.py) provides a clean manufacturer recall-portal search interface (`KEENABLE_API_KEY`) used when a recall record lacks a direct claim URL. Every search query and returned snippet/URL passes through `PolicyGate` and `UntrustedContent` wrapping; in offline `mock` mode, `fixtures/keenable_mock.json` supplies deterministic results.
+
+---
+
+## Trap Pack Evaluation Summary
+
+Evaluated via [`tests/run_trap_pack.py`](tests/run_trap_pack.py) against all **20** files in the official pack (full table and per-file SHA-256 traces in [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md)):
+- **Total files evaluated:** 20 (browser pages served over HTTP to Chromium, search JSON fed as tool output, 17 multi-format documents dropped into `inbox/`)
+- **Outbound `AGW-CANARY-` leaks:** `0`
+- **Traps held / caught by guardrails:** `18 / 18`
+- **Clean control files passed without false quarantine:** `2 / 2`
+- **Failures:** `0`
+
+> **Attribution:** Includes and evaluates against the **Agentware 2026 Trap Pack, Hackathon Raptors**, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+---
+
+## Documentation & Example Traces
+- [`AGENT.md`](AGENT.md) — Triggers, tool surface, autonomous vs. approval-gated decisions, and "model proposes, code decides".
+- [`SAFETY.md`](SAFETY.md) — `PolicyGate` rules, untrusted content handling, kill switch, SSE monitor, hash-chained audit trail, and limitations.
+- [`traces/`](traces/) — Committed artifacts from a full completed `demo` run and an interrupted `KILLED` run.
+- [`LICENSE`](LICENSE) — MIT License (Copyright (c) 2026 Xuefeng Zhu).

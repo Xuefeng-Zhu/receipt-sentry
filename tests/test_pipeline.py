@@ -1,0 +1,99 @@
+"""End-to-end tests for the asyncio pipeline runner, cancellation, and CLI commands."""
+
+from __future__ import annotations
+
+import asyncio
+import shutil
+from pathlib import Path
+
+import pytest
+
+from recall_sentry import REPO_ROOT, Settings
+from recall_sentry.__main__ import main as cli_main
+from recall_sentry.runner import execute_pipeline
+from recall_sentry.trace import load_trace_events, verify_trace
+
+
+def _isolated_settings(tmp_path: Path) -> Settings:
+    ws = tmp_path / "ws"
+    shutil.copytree(REPO_ROOT / "household", ws / "household")
+    shutil.copytree(REPO_ROOT / "fixtures", ws / "fixtures")
+    # Clean any existing db/cache inside copied household
+    for leftover in ("inventory.db", ".recall_cache.json"):
+        p = ws / "household" / leftover
+        if p.exists():
+            p.unlink()
+    return Settings(
+        mode="mock",
+        workspace_root=ws,
+        household_dir=ws / "household",
+        fixtures_dir=ws / "fixtures",
+        runs_dir=ws / "runs",
+        approvals_dir=ws / "approvals",
+    )
+
+
+def test_end_to_end_demo_pipeline_and_cli_verify_replay(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    settings = _isolated_settings(tmp_path)
+    outcome = asyncio.run(
+        execute_pipeline(settings, run_prefix="demo", include_sandbox_demo=True, reingest_all=True)
+    )
+
+    assert outcome.status == "COMPLETED"
+    assert outcome.files_scanned == 6
+    assert outcome.inventory_count == 8
+    assert outcome.broken_records == []
+
+    actionable_ids = {m.recall.recall_id for m in outcome.product_matches if m.actionable}
+    assert "CPSC-27096" in actionable_ids
+    assert "CPSC-SANDBOX-001" in actionable_ids
+    assert len(outcome.vehicle_matches) == 5
+
+    by_recall_claim = {c.recall_id: c for c in outcome.claims}
+    assert by_recall_claim["CPSC-SANDBOX-001"].status == "READY_FOR_SANDBOX_CLAIM"
+    assert by_recall_claim["CPSC-27096"].status == "PARKED_FOR_APPROVAL"
+    assert (settings.workspace_root / by_recall_claim["CPSC-27096"].approval_file).is_file()
+
+    assert outcome.notice_path is not None and outcome.notice_path.is_file()
+    notice_txt = outcome.notice_path.read_text(encoding="utf-8")
+    assert "STOP USING IMMEDIATELY" in notice_txt
+    assert "CHE-US Magnetic Robot Toys" in notice_txt
+    assert "Northwind Glide Compact Travel Stroller" in notice_txt
+
+    assert outcome.reminder_path is not None and outcome.reminder_path.is_file()
+    ics_txt = outcome.reminder_path.read_text(encoding="utf-8")
+    assert "BEGIN:VCALENDAR" in ics_txt
+    assert "BEGIN:VEVENT" in ics_txt
+
+    ver = verify_trace(outcome.run_dir)
+    assert ver.ok is True
+
+    # Test CLI verify and replay commands
+    rc_verify = cli_main(["verify", str(outcome.run_dir)])
+    assert rc_verify == 0
+    rc_replay = cli_main(["replay", str(outcome.run_dir)])
+    assert rc_replay == 0
+    out = capsys.readouterr().out
+    assert "VERIFY OK" in out
+    assert "Recall Sentry Replay" in out
+
+
+def test_pipeline_cancellation_marks_run_killed_in_valid_trace(tmp_path: Path) -> None:
+    settings = _isolated_settings(tmp_path)
+
+    async def _start_and_cancel() -> None:
+        task = asyncio.create_task(execute_pipeline(settings, run_prefix="canceltest"))
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(_start_and_cancel())
+
+    run_dirs = list(settings.runs_dir.iterdir())
+    assert len(run_dirs) == 1
+    events = load_trace_events(run_dirs[0])
+    assert events[-1]["event_type"] == "run_killed"
+    assert verify_trace(run_dirs[0]).ok is True

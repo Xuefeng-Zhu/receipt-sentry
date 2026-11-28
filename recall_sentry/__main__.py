@@ -205,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
             run_prefix="demo",
             include_sandbox_demo=True,
             reingest_all=True,
+            reset_inventory=True,
         )
         ver = verify_trace(outcome.run_dir)
         _print_outcome(outcome)

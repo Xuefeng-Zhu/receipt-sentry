@@ -101,3 +101,53 @@ def test_pipeline_cancellation_marks_run_killed_in_valid_trace(tmp_path: Path) -
     events = load_trace_events(run_dirs[0])
     assert events[-1]["event_type"] == "run_killed"
     assert verify_trace(run_dirs[0]).ok is True
+
+
+def test_repeated_demo_resets_inventory_and_run_matches_whole_inventory(
+    tmp_path: Path,
+) -> None:
+    settings = _isolated_settings(tmp_path)
+    settings.sandbox_port = 0
+
+    # 1. Repeated demo runs both start fresh (deduped == 0) and find both product recalls
+    demo1 = asyncio.run(
+        execute_pipeline(
+            settings,
+            run_prefix="demo",
+            include_sandbox_demo=True,
+            reingest_all=True,
+            reset_inventory=True,
+        )
+    )
+    demo2 = asyncio.run(
+        execute_pipeline(
+            settings,
+            run_prefix="demo",
+            include_sandbox_demo=True,
+            reingest_all=True,
+            reset_inventory=True,
+        )
+    )
+    for d in (demo1, demo2):
+        assert d.inventory_count == 9
+        assert d.deduplicated_count == 0
+        assert {m.recall.recall_id for m in d.product_matches if m.actionable} == {
+            "CPSC-27096",
+            "CPSC-SANDBOX-001",
+        }
+
+    # 2. Subsequent incremental `run` with a new non-recalled receipt STILL matches existing inventory
+    extra_receipt = settings.household_dir / "inbox" / "07_extra_cup.txt"
+    extra_receipt.write_text(
+        "Retailer: Target\nOrder ID: TGT-EXTRA-7\nPurchase Date: 2026-11-10\n"
+        "- Munchkin Miracle 360 Cup\n  Brand: Munchkin\n  SKU: MNK-360\n  Qty: 1\n  Price: $7.99\n"
+        "Subtotal: $7.99\nTax: $0.00\nOrder Total: $7.99\n",
+        encoding="utf-8",
+    )
+    inc_run = asyncio.run(execute_pipeline(settings, run_prefix="run"))
+    assert inc_run.items_extracted == 1
+    assert inc_run.inventory_count == 10
+    assert {m.recall.recall_id for m in inc_run.product_matches if m.actionable} == {
+        "CPSC-27096",
+        "CPSC-SANDBOX-001",
+    }

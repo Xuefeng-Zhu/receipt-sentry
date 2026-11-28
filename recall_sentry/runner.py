@@ -29,7 +29,7 @@ from recall_sentry.recalls import RecallClient
 from recall_sentry.trace import TraceLogger
 from sandbox.server import SandboxPortalServer
 
-SUPPORTED_RECEIPT_EXTS = frozenset({".eml", ".txt", ".html", ".htm", ".json", ".csv"})
+SUPPORTED_RECEIPT_EXTS = frozenset({".eml", ".txt", ".md", ".html", ".htm", ".json", ".csv"})
 
 
 @dataclass(slots=True)
@@ -223,6 +223,7 @@ async def execute_pipeline(
     run_prefix: str = "run",
     include_sandbox_demo: bool | None = None,
     reingest_all: bool = False,
+    reset_inventory: bool = False,
     recall_async_transport: Any = None,
     return_on_kill: bool = False,
 ) -> RunOutcome:
@@ -255,15 +256,27 @@ async def execute_pipeline(
     use_sandbox_fx = (
         include_sandbox_demo if include_sandbox_demo is not None else (settings.mode == "mock")
     )
+    db_path = settings.household_dir / "inventory.db"
+    cache_path = settings.household_dir / ".recall_cache.json"
+    if reset_inventory:
+        for stale in (
+            db_path,
+            Path(f"{db_path}-wal"),
+            Path(f"{db_path}-shm"),
+            Path(f"{db_path}-journal"),
+            cache_path,
+        ):
+            stale.unlink(missing_ok=True)
+
     recall_client = RecallClient(
         gate=gate,
         fixtures_dir=settings.fixtures_dir,
         mode=settings.mode,
         include_sandbox_demo=use_sandbox_fx,
-        cache_path=settings.household_dir / ".recall_cache.json",
+        cache_path=cache_path,
         async_transport=recall_async_transport,
     )
-    inventory = InventoryDB(settings.household_dir / "inventory.db")
+    inventory = InventoryDB(db_path)
 
     outcome = RunOutcome(
         run_id=run_id,
@@ -388,16 +401,20 @@ async def execute_pipeline(
         all_items = [s.to_extracted() for s in stored_items]
         all_vehicles = inventory.list_vehicles()
 
-        # 3. Query CPSC + NHTSA recalls (async cancellable)
+        # 3. Query CPSC + NHTSA recalls against the WHOLE inventory (new + existing items)
         await _maybe_step_delay(settings.step_delay_seconds)
         keywords = sorted({it.brand for it in all_items if it.brand.strip()})
-        sweep_since = inventory.get_meta("last_sweep_date", "2026-01-01")
+        default_window = (
+            (datetime.now(timezone.utc).date() - timedelta(days=90)).isoformat()
+            if settings.mode == "live"
+            else "2025-01-01"
+        )
         cpsc_recalls, nhtsa_recalls = await recall_client.agather_recalls_for_inventory(
             keywords=keywords,
             vehicles=all_vehicles,
-            sweep_since=sweep_since,
+            sweep_since=default_window,
         )
-        inventory.set_meta("last_sweep_date", datetime.now(timezone.utc).date().isoformat())
+        inventory.set_meta("last_sweep_at", datetime.now(timezone.utc).isoformat())
         trace.log(
             "recalls_checked",
             step="recalls",
@@ -647,6 +664,7 @@ def run_once_sync(
     run_prefix: str = "run",
     include_sandbox_demo: bool | None = None,
     reingest_all: bool = False,
+    reset_inventory: bool = False,
 ) -> RunOutcome:
     cfg = settings or Settings.from_env()
     return asyncio.run(
@@ -655,6 +673,7 @@ def run_once_sync(
             run_prefix=run_prefix,
             include_sandbox_demo=include_sandbox_demo,
             reingest_all=reingest_all,
+            reset_inventory=reset_inventory,
             return_on_kill=True,
         )
     )

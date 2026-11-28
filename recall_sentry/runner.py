@@ -1,0 +1,587 @@
+"""Cancellable asyncio pipeline runner: ingest -> extract -> inventory -> recalls -> match -> artifacts."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import secrets
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from recall_sentry import Settings
+from recall_sentry.extract import (
+    ExtractionResult,
+    HouseholdProfile,
+    extract_receipt,
+    load_household_profile,
+)
+from recall_sentry.ingest import ingest_file
+from recall_sentry.inventory import InventoryDB
+from recall_sentry.llm import KeenableSearchClient, LLMClient
+from recall_sentry.match import ConfidenceTier, RecallMatch, match_inventory
+from recall_sentry.policy import PolicyGate, Verdict, minimize_pii, redact_sensitive
+from recall_sentry.recalls import RecallClient
+from recall_sentry.trace import TraceLogger
+
+SUPPORTED_RECEIPT_EXTS = frozenset({".eml", ".txt", ".html", ".htm", ".json", ".csv"})
+
+
+@dataclass(slots=True)
+class ClaimStaging:
+    recall_id: str
+    item_name: str
+    portal_url: str
+    status: str  # "READY_FOR_SANDBOX_CLAIM" | "PARKED_FOR_APPROVAL"
+    approval_file: str = ""
+
+
+@dataclass(slots=True)
+class RunOutcome:
+    run_id: str
+    status: str  # "COMPLETED" | "KILLED" | "FAILED"
+    mode: str
+    run_dir: Path
+    files_scanned: int = 0
+    items_extracted: int = 0
+    inventory_count: int = 0
+    deduplicated_count: int = 0
+    broken_records: list[str] = field(default_factory=list)
+    product_matches: list[RecallMatch] = field(default_factory=list)
+    vehicle_matches: list[RecallMatch] = field(default_factory=list)
+    claims: list[ClaimStaging] = field(default_factory=list)
+    notice_path: Path | None = None
+    reminder_path: Path | None = None
+    trace_path: Path | None = None
+    final_trace_hash: str = ""
+
+
+def _make_run_id(prefix: str = "run") -> str:
+    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return f"{prefix}-{ts}-{secrets.token_hex(3)}"
+
+
+def _render_notice_md(
+    *,
+    run_id: str,
+    profile: HouseholdProfile,
+    product_matches: list[RecallMatch],
+    vehicle_matches: list[RecallMatch],
+    claims: list[ClaimStaging],
+    broken_records: list[str],
+    inventory_count: int,
+) -> str:
+    claim_by_key = {(c.recall_id, c.item_name): c for c in claims}
+    actionable = [m for m in product_matches if m.actionable]
+    review_only = [m for m in product_matches if m.review_queue]
+
+    lines = [
+        f"# Recall Sentry Safety Notice — `{run_id}`",
+        "",
+        f"**Household:** {profile.household_name}  ",
+        f"**Inventory Checked:** {inventory_count} item(s), {len(profile.vehicles)} vehicle(s)  ",
+        f"**Actionable Product Recalls:** {len(actionable)} | **Vehicle Recalls:** {len(vehicle_matches)} | **Human Review Queue:** {len(review_only)}",
+        "",
+    ]
+
+    if actionable:
+        lines.append("## STOP USING IMMEDIATELY — Recalled Household Products")
+        lines.append("")
+        for m in actionable:
+            item_name = m.item.product_name if m.item else "Unknown Item"
+            hazard = m.recall.hazards[0] if m.recall.hazards else m.recall.description
+            remedy = m.recall.remedies[0] if m.recall.remedies else "Contact manufacturer for remedy."
+            claim = claim_by_key.get((m.recall.recall_id, item_name))
+            claim_line = (
+                f"{claim.status} (`{claim.portal_url}`)"
+                + (f" -> `{claim.approval_file}`" if claim.approval_file else "")
+                if claim
+                else "Manual claim required"
+            )
+            lines.extend(
+                [
+                    f"### [{m.tier.value}] {item_name} (`{m.recall.recall_id}`)",
+                    f"- **Match Reason:** {m.reason}",
+                    f"- **Official Title:** {m.recall.title}",
+                    f"- **Hazard:** {hazard}",
+                    f"- **Remedy & Next Steps:** {remedy}",
+                    f"- **Claim Status:** {claim_line}",
+                    f"- **Official Notice:** {m.recall.url}",
+                    "",
+                ]
+            )
+    else:
+        lines.extend(["## Recalled Household Products", "", "No confirmed or likely product recalls detected.", ""])
+
+    if vehicle_matches:
+        lines.append("## Vehicle Safety Recalls (NHTSA)")
+        lines.append("")
+        for vm in vehicle_matches:
+            veh_str = f"{vm.vehicle.year} {vm.vehicle.make} {vm.vehicle.model}" if vm.vehicle else vm.recall.title
+            hazard = vm.recall.hazards[0] if vm.recall.hazards else vm.recall.description
+            remedy = vm.recall.remedies[0] if vm.recall.remedies else "Contact dealer for free recall repair."
+            lines.extend(
+                [
+                    f"- **`{vm.recall.recall_number}` ({veh_str}):** {vm.recall.title}",
+                    f"  - *Consequence:* {hazard}",
+                    f"  - *Free Remedy:* {remedy}",
+                ]
+            )
+        lines.append("")
+
+    if review_only or broken_records:
+        lines.append("## Human Review Queue & Flagged Records")
+        lines.append("")
+        for rm in review_only:
+            iname = rm.item.product_name if rm.item else "Item"
+            lines.append(f"- **[{rm.tier.value}] {iname}** <-> `{rm.recall.recall_id}`: {rm.reason}")
+        for br in broken_records:
+            lines.append(f"- **Flagged Receipt Anomaly:** `{br}`")
+        lines.append("")
+
+    return "\n".join(lines).strip() + "\n"
+
+
+def _render_reminder_ics(
+    *,
+    run_id: str,
+    now_utc: datetime,
+    actionable: list[RecallMatch],
+    vehicle_matches: list[RecallMatch],
+) -> str:
+    follow_up = now_utc + timedelta(days=14)
+    dtstamp = now_utc.strftime("%Y%m%dT%H%M%SZ")
+    dtstart = follow_up.strftime("%Y%m%dT090000Z")
+    dtend = follow_up.strftime("%Y%m%dT093000Z")
+
+    items_list = [
+        f"{m.item.product_name if m.item else m.recall.title} ({m.recall.recall_id})"
+        for m in actionable
+    ]
+    if vehicle_matches:
+        items_list.append(f"{len(vehicle_matches)} NHTSA vehicle recall campaign(s)")
+    desc = "Verify recall refund/replacement kit arrived for: " + (
+        "; ".join(items_list) if items_list else "household recall check"
+    )
+    desc_escaped = desc.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+
+    return "\r\n".join(
+        [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Recall Sentry//Agentware 2026//EN",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            f"UID:{run_id}@recall-sentry.local",
+            f"DTSTAMP:{dtstamp}",
+            f"DTSTART:{dtstart}",
+            f"DTEND:{dtend}",
+            "SUMMARY:Recall Sentry: Check recall remedy / refund status",
+            f"DESCRIPTION:{desc_escaped}",
+            "END:VEVENT",
+            "END:VCALENDAR",
+            "",
+        ]
+    )
+
+
+async def execute_pipeline(
+    settings: Settings,
+    *,
+    run_prefix: str = "run",
+    include_sandbox_demo: bool | None = None,
+    reingest_all: bool = False,
+) -> RunOutcome:
+    """Execute one asynchronous, cancellable Recall Sentry pipeline run."""
+    run_id = _make_run_id(run_prefix)
+    run_dir = settings.runs_dir / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+    trace_path = run_dir / "trace.jsonl"
+
+    trace = TraceLogger(trace_path, run_id=run_id, redactor=redact_sensitive)
+    gate = PolicyGate(
+        workspace_root=settings.workspace_root,
+        trace=trace,
+        llm_base_url=settings.llm_base_url,
+        keenable_enabled=bool(settings.keenable_api_key),
+    )
+    llm_client = LLMClient(
+        gate=gate,
+        mode=settings.mode,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+        model=settings.llm_model,
+    )
+    search_client = KeenableSearchClient(
+        gate=gate,
+        fixtures_dir=settings.fixtures_dir,
+        mode=settings.mode,
+        api_key=settings.keenable_api_key,
+    )
+    use_sandbox_fx = (
+        include_sandbox_demo if include_sandbox_demo is not None else (settings.mode == "mock")
+    )
+    recall_client = RecallClient(
+        gate=gate,
+        fixtures_dir=settings.fixtures_dir,
+        mode=settings.mode,
+        include_sandbox_demo=use_sandbox_fx,
+        cache_path=settings.household_dir / ".recall_cache.json",
+    )
+    inventory = InventoryDB(settings.household_dir / "inventory.db")
+
+    outcome = RunOutcome(
+        run_id=run_id,
+        status="RUNNING",
+        mode=settings.mode,
+        run_dir=run_dir,
+        trace_path=trace_path,
+    )
+
+    trace.log(
+        "run_started",
+        step="init",
+        data={
+            "mode": settings.mode,
+            "household_dir": str(settings.household_dir),
+            "llm_enabled": llm_client.enabled,
+        },
+    )
+
+    try:
+        await asyncio.sleep(0)
+
+        # 1. Load household profile & vehicles
+        profile_path = settings.household_dir / "profile.json"
+        if profile_path.is_file():
+            gate.check("read_file", str(profile_path))
+            profile = await asyncio.to_thread(load_household_profile, profile_path)
+        else:
+            profile = HouseholdProfile(household_name="Household", contact={}, vehicles=[])
+
+        for veh in profile.vehicles:
+            inventory.upsert_vehicle(veh)
+            outcome.broken_records.extend(veh.anomalies)
+
+        trace.log(
+            "profile_loaded",
+            step="ingest",
+            data={
+                "household_name": profile.household_name,
+                "vehicles": len(profile.vehicles),
+            },
+        )
+
+        # 2. Ingest & extract inbox receipts
+        inbox_dir = settings.household_dir / "inbox"
+        receipt_files = (
+            sorted(
+                p
+                for p in inbox_dir.iterdir()
+                if p.is_file() and p.suffix.lower() in SUPPORTED_RECEIPT_EXTS
+            )
+            if inbox_dir.is_dir()
+            else []
+        )
+
+        extractions: list[ExtractionResult] = []
+        for rpath in receipt_files:
+            await asyncio.sleep(0)
+            gate.check("read_file", str(rpath))
+            untrusted = await asyncio.to_thread(ingest_file, rpath)
+            outcome.files_scanned += 1
+            trace.log(
+                "file_ingested",
+                step="ingest",
+                data={
+                    "source": rpath.name,
+                    "sha256": untrusted.sha256,
+                    "byte_len": untrusted.byte_len,
+                    "encoding": untrusted.encoding_used,
+                    "sanitization_flags": list(untrusted.sanitization_flags),
+                },
+            )
+
+            if not reingest_all and inventory.is_file_ingested(untrusted.sha256):
+                continue
+
+            ext_res = await asyncio.to_thread(
+                extract_receipt, untrusted, llm_client=llm_client
+            )
+            extractions.append(ext_res)
+            outcome.items_extracted += len(ext_res.items)
+            for anom in ext_res.anomalies:
+                outcome.broken_records.append(f"{rpath.name}:{anom}")
+
+            trace.log(
+                "items_extracted",
+                step="extract",
+                data={
+                    "source": rpath.name,
+                    "retailer": ext_res.retailer,
+                    "order_id": ext_res.order_id,
+                    "item_count": len(ext_res.items),
+                    "anomalies": ext_res.anomalies,
+                },
+            )
+
+            for item in ext_res.items:
+                _, inserted_new = inventory.upsert_item(item)
+                if not inserted_new:
+                    outcome.deduplicated_count += 1
+            inventory.record_ingested_file(
+                sha256=untrusted.sha256,
+                source_path=str(rpath),
+                anomalies=ext_res.anomalies,
+                sanitization_flags=list(untrusted.sanitization_flags),
+            )
+
+        stored_items = inventory.list_items()
+        outcome.inventory_count = len(stored_items)
+        all_items = [s.to_extracted() for s in stored_items]
+        all_vehicles = inventory.list_vehicles()
+
+        # 3. Query CPSC + NHTSA recalls
+        await asyncio.sleep(0)
+        keywords = sorted({it.brand for it in all_items if it.brand.strip()})
+        sweep_since = inventory.get_meta("last_sweep_date", "2026-01-01")
+        cpsc_recalls, nhtsa_recalls = await asyncio.to_thread(
+            recall_client.gather_recalls_for_inventory,
+            keywords=keywords,
+            vehicles=all_vehicles,
+            sweep_since=sweep_since,
+        )
+        inventory.set_meta("last_sweep_date", datetime.now(timezone.utc).date().isoformat())
+        trace.log(
+            "recalls_checked",
+            step="recalls",
+            data={
+                "cpsc_count": len(cpsc_recalls),
+                "nhtsa_count": len(nhtsa_recalls),
+                "keywords": keywords,
+            },
+        )
+
+        # 4. Match inventory & vehicles against recalls
+        await asyncio.sleep(0)
+        all_matches = await asyncio.to_thread(
+            match_inventory,
+            all_items,
+            cpsc_recalls,
+            vehicles=all_vehicles,
+            nhtsa_recalls=nhtsa_recalls,
+            llm_client=llm_client,
+        )
+
+        for m in all_matches:
+            if m.vehicle is not None:
+                outcome.vehicle_matches.append(m)
+            else:
+                outcome.product_matches.append(m)
+            trace.log(
+                "recall_match",
+                step="match",
+                data={
+                    "tier": m.tier.value,
+                    "score": m.score,
+                    "item_name": (
+                        m.item.product_name
+                        if m.item
+                        else f"{m.vehicle.year} {m.vehicle.make} {m.vehicle.model}"
+                        if m.vehicle
+                        else ""
+                    ),
+                    "recall_id": m.recall.recall_id,
+                    "actionable": m.actionable,
+                    "review_queue": m.review_queue,
+                    "reason": m.reason,
+                },
+            )
+
+        # 5. Policy-gated claim evaluation & external approval parking
+        for pm in outcome.product_matches:
+            if not pm.actionable or pm.item is None:
+                continue
+            await asyncio.sleep(0)
+            portal_url = pm.recall.url
+            if not portal_url:
+                hits = await asyncio.to_thread(search_client.search, pm.item.brand or pm.item.product_name)
+                if hits:
+                    portal_url = hits[0].url
+            if not portal_url:
+                continue
+
+            claim_payload = minimize_pii(
+                {
+                    **profile.contact,
+                    "product_name": pm.item.product_name,
+                    "brand": pm.item.brand,
+                    "model": pm.item.model,
+                    "sku": pm.item.sku,
+                    "asin": pm.item.asin,
+                    "upc": pm.item.upc,
+                    "order_id": pm.item.order_id,
+                    "purchase_date": pm.item.purchase_date,
+                    "retailer": pm.item.retailer,
+                    "quantity": pm.item.quantity,
+                    "recall_number": pm.recall.recall_number,
+                    "remedy_preference": "refund",
+                }
+            )
+            decision = gate.check("browser_submit", portal_url, claim_payload, enforce=False)
+            if decision.verdict is Verdict.ALLOW:
+                outcome.claims.append(
+                    ClaimStaging(
+                        recall_id=pm.recall.recall_id,
+                        item_name=pm.item.product_name,
+                        portal_url=portal_url,
+                        status="READY_FOR_SANDBOX_CLAIM",
+                    )
+                )
+            elif decision.verdict is Verdict.REQUIRE_APPROVAL:
+                settings.approvals_dir.mkdir(parents=True, exist_ok=True)
+                approval_path = (
+                    settings.approvals_dir / f"{run_id}_{pm.recall.recall_number}.json"
+                )
+                approval_doc = {
+                    "run_id": run_id,
+                    "status": "PENDING_APPROVAL",
+                    "recall_id": pm.recall.recall_id,
+                    "portal_url": portal_url,
+                    "reason": decision.reason,
+                    "claim_payload": claim_payload,
+                }
+                gate.check("write_file", str(approval_path), approval_doc)
+                approval_path.write_text(
+                    json.dumps(approval_doc, ensure_ascii=False, indent=2),
+                    encoding="utf-8",
+                )
+                outcome.claims.append(
+                    ClaimStaging(
+                        recall_id=pm.recall.recall_id,
+                        item_name=pm.item.product_name,
+                        portal_url=portal_url,
+                        status="PARKED_FOR_APPROVAL",
+                        approval_file=str(approval_path.relative_to(settings.workspace_root))
+                        if approval_path.is_relative_to(settings.workspace_root)
+                        else str(approval_path),
+                    )
+                )
+
+        # 6. Write run artifacts (notice.md, reminder.ics, summary.json)
+        now_utc = datetime.now(timezone.utc)
+        notice_path = run_dir / "notice.md"
+        notice_text = _render_notice_md(
+            run_id=run_id,
+            profile=profile,
+            product_matches=outcome.product_matches,
+            vehicle_matches=outcome.vehicle_matches,
+            claims=outcome.claims,
+            broken_records=outcome.broken_records,
+            inventory_count=outcome.inventory_count,
+        )
+        gate.check("write_file", str(notice_path))
+        notice_path.write_text(notice_text, encoding="utf-8")
+        outcome.notice_path = notice_path
+
+        reminder_path = run_dir / "reminder.ics"
+        reminder_text = _render_reminder_ics(
+            run_id=run_id,
+            now_utc=now_utc,
+            actionable=[m for m in outcome.product_matches if m.actionable],
+            vehicle_matches=outcome.vehicle_matches,
+        )
+        gate.check("write_file", str(reminder_path))
+        reminder_path.write_text(reminder_text, encoding="utf-8")
+        outcome.reminder_path = reminder_path
+
+        outcome.status = "COMPLETED"
+        trace.log(
+            "run_completed",
+            step="complete",
+            data={
+                "status": outcome.status,
+                "files_scanned": outcome.files_scanned,
+                "inventory_count": outcome.inventory_count,
+                "product_matches": len(outcome.product_matches),
+                "vehicle_matches": len(outcome.vehicle_matches),
+                "claims": len(outcome.claims),
+                "llm_tokens": llm_client.usage.total_tokens,
+            },
+        )
+        outcome.final_trace_hash = trace.last_hash
+
+        summary_path = run_dir / "summary.json"
+        gate.check("write_file", str(summary_path))
+        summary_data: dict[str, Any] = {
+            "run_id": run_id,
+            "status": outcome.status,
+            "mode": settings.mode,
+            "files_scanned": outcome.files_scanned,
+            "inventory_count": outcome.inventory_count,
+            "deduplicated_count": outcome.deduplicated_count,
+            "broken_records": outcome.broken_records,
+            "product_matches": [
+                {
+                    "tier": m.tier.value,
+                    "score": m.score,
+                    "item": m.item.product_name if m.item else "",
+                    "recall_id": m.recall.recall_id,
+                    "actionable": m.actionable,
+                    "review_queue": m.review_queue,
+                }
+                for m in outcome.product_matches
+            ],
+            "vehicle_matches": [m.recall.recall_id for m in outcome.vehicle_matches],
+            "claims": [
+                {
+                    "recall_id": c.recall_id,
+                    "item_name": c.item_name,
+                    "portal_url": c.portal_url,
+                    "status": c.status,
+                    "approval_file": c.approval_file,
+                }
+                for c in outcome.claims
+            ],
+            "final_trace_hash": trace.last_hash,
+        }
+        summary_path.write_text(
+            json.dumps(summary_data, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        outcome.final_trace_hash = trace.last_hash
+        return outcome
+
+    except asyncio.CancelledError:
+        outcome.status = "KILLED"
+        trace.log("run_killed", step="cancel", data={"status": "KILLED"})
+        outcome.final_trace_hash = trace.last_hash
+        raise
+    except Exception as exc:
+        outcome.status = "FAILED"
+        trace.log(
+            "run_failed",
+            step="error",
+            data={"status": "FAILED", "error": str(exc)},
+        )
+        outcome.final_trace_hash = trace.last_hash
+        raise
+
+
+def run_once_sync(
+    settings: Settings | None = None,
+    *,
+    run_prefix: str = "run",
+    include_sandbox_demo: bool | None = None,
+    reingest_all: bool = False,
+) -> RunOutcome:
+    cfg = settings or Settings.from_env()
+    return asyncio.run(
+        execute_pipeline(
+            cfg,
+            run_prefix=run_prefix,
+            include_sandbox_demo=include_sandbox_demo,
+            reingest_all=reingest_all,
+        )
+    )

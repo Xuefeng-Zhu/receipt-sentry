@@ -1,0 +1,45 @@
+[
+  {
+    "RecallID": 990001,
+    "RecallNumber": "SANDBOX-001",
+    "RecallDate": "2026-10-15T00:00:00",
+    "Description": "This sandbox demo recall involves Northwind Strollers Glide Compact Travel Strollers, model NW-GLIDE-2025, sold in charcoal gray and sage green. The folding hinge latch can disengage unexpectedly during use.",
+    "URL": "http://127.0.0.1:8766/northwind/recall",
+    "Title": "Northwind Strollers Recalls Glide Compact Travel Strollers Due to Fall and Pinch Hazard (Sandbox Demo)",
+    "ConsumerContact": "Northwind Strollers Sandbox Recall Center at http://127.0.0.1:8766/northwind/recall.",
+    "LastPublishDate": "2026-10-15T00:00:00",
+    "Products": [
+      {
+        "Name": "Northwind Glide Compact Travel Stroller",
+        "Description": "Compact folding travel stroller, model NW-GLIDE-2025",
+        "Model": "NW-GLIDE-2025",
+        "Type": "Strollers",
+        "CategoryID": "1522",
+        "NumberOfUnits": "About 12,500 (Sandbox Fixture)"
+      }
+    ],
+    "Manufacturers": [
+      {
+        "Name": "Northwind Strollers",
+        "CompanyID": "SANDBOX-NW"
+      }
+    ],
+    "Retailers": [
+      {
+        "Name": "Acme Kids Co. and Target.com (Sandbox Fixture)",
+        "CompanyID": ""
+      }
+    ],
+    "Hazards": [
+      {
+        "Name": "The folding hinge latch can disengage unexpectedly while a child is seated, posing fall and finger pinch hazards."
+      }
+    ],
+    "Remedies": [
+      {
+        "Name": "Consumers should immediately stop using the recalled stroller and submit a claim at the Northwind Strollers recall portal for a free hinge repair kit or full refund."
+      }
+    ],
+    "Images": []
+  }
+]

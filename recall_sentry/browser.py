@@ -297,8 +297,17 @@ async def execute_browser_claim(
 
     async with async_playwright() as pw:
         try:
-            browser = await pw.chromium.launch(headless=True, env=_playwright_launch_env())
-            context = await browser.new_context(viewport={"width": 1100, "height": 900})
+            # Optional: record the agent's own browser session (for demo videos).
+            slow_mo = int(os.environ.get("RECALL_SENTRY_BROWSER_SLOWMO_MS", "0") or "0")
+            record_dir = os.environ.get("RECALL_SENTRY_RECORD_VIDEO_DIR", "").strip()
+            browser = await pw.chromium.launch(
+                headless=True, env=_playwright_launch_env(), slow_mo=slow_mo or None
+            )
+            ctx_kwargs: dict[str, Any] = {"viewport": {"width": 1100, "height": 900}}
+            if record_dir:
+                ctx_kwargs["record_video_dir"] = record_dir
+                ctx_kwargs["record_video_size"] = {"width": 1100, "height": 900}
+            context = await browser.new_context(**ctx_kwargs)
 
             async def _route_guard(route: Route) -> None:
                 req_url = route.request.url

@@ -24,3 +24,4 @@ household/inventory.db-wal
 household/inventory.db-shm
 household/.recall_cache.json
 STOP
+.video_household/

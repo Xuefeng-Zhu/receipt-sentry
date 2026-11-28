@@ -97,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     p_watch.add_argument("--mode", choices=["mock", "live"], default=None)
     p_watch.add_argument("--household-dir", type=Path, default=None)
     p_watch.add_argument("--runs-dir", type=Path, default=None)
+    p_watch.add_argument("--slow", action="store_true", help="Sleep DEMO_STEP_DELAY between steps (for live dashboard/video)")
 
     p_sweep = sub.add_parser("sweep", help="Re-check entire inventory against recalls")
     p_sweep.add_argument("--mode", choices=["mock", "live"], default=None)
@@ -161,6 +162,8 @@ def main(argv: list[str] | None = None) -> int:
             settings.household_dir = args.household_dir.resolve()
         if args.runs_dir is not None:
             settings.runs_dir = args.runs_dir.resolve()
+        if args.slow:
+            settings.step_delay_seconds = settings.demo_step_delay
         interval = args.interval if args.interval is not None else settings.poll_interval_seconds
         print(
             f"Watching {settings.household_dir / 'inbox'} every {interval:.1f}s "

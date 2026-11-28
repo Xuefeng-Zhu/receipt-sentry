@@ -196,7 +196,7 @@ def collect_env_secrets(extra_secrets: list[str] | None = None) -> list[str]:
         upper = name.upper()
         if any(part in upper for part in SENSITIVE_ENV_NAME_PARTS):
             # Ignore placeholder booleans or mode strings
-            if v.lower() not in ("mock", "live", "true", "false", "none", "null"):
+            if v.lower() not in ("mock", "live", "true", "false", "none", "null", "proxy-managed"):
                 secrets.add(v)
         if CANARY_RE.search(v):
             secrets.add(v)

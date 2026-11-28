@@ -185,6 +185,7 @@ class RecallClient:
     cache_path: Path | None = None
     timeout_seconds: float = 20.0
     transport: httpx.BaseTransport | None = None
+    async_transport: httpx.AsyncBaseTransport | None = None
     _memory_cache: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -364,6 +365,117 @@ class RecallClient:
             if v.anomalies:
                 continue
             for notice in self.fetch_nhtsa_vehicle_recalls(v):
+                if notice.recall_id not in seen_veh:
+                    seen_veh.add(notice.recall_id)
+                    vehicle_notices.append(notice)
+
+        return list(by_id.values()), vehicle_notices
+
+    async def afetch_cpsc_recalls(
+        self,
+        *,
+        product_name: str = "",
+        recall_date_start: str = "",
+    ) -> list[RecallNotice]:
+        params: dict[str, str] = {"format": "json"}
+        if product_name.strip():
+            params["ProductName"] = product_name.strip()
+        if recall_date_start.strip():
+            params["RecallDateStart"] = recall_date_start.strip()
+
+        query_str = urllib.parse.urlencode(sorted(params.items()))
+        url = f"{CPSC_BASE_URL}?{query_str}"
+        cache_key = f"cpsc:{self.mode}:{self.include_sandbox_demo}:{query_str}"
+
+        if cache_key in self._memory_cache:
+            raw_list = self._memory_cache[cache_key]
+            return [normalize_cpsc_record(r) for r in raw_list if isinstance(r, dict)]
+
+        self.gate.check("http_get", url)
+
+        if self.mode == "live":
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds, transport=self.async_transport
+            ) as client:
+                resp = await client.get(url)
+                resp.raise_for_status()
+                env = ingest_bytes(resp.content, source_path=url, source_type="tool_output")
+            raw_records = env.structured_data if isinstance(env.structured_data, list) else []
+            if self.include_sandbox_demo and not product_name:
+                sandbox_fx = self.fixtures_dir / "cpsc_sandbox_demo.json"
+                if sandbox_fx.is_file():
+                    sb_env = ingest_bytes(
+                        sandbox_fx.read_bytes(), source_path=str(sandbox_fx), source_type="tool_output"
+                    )
+                    if isinstance(sb_env.structured_data, list):
+                        raw_records = list(raw_records) + list(sb_env.structured_data)
+        else:
+            all_fx = self._load_cpsc_fixture_records()
+            raw_records = self._filter_cpsc_fixtures(
+                all_fx,
+                product_name=product_name,
+                recall_date_start=recall_date_start,
+            )
+
+        self._memory_cache[cache_key] = raw_records
+        self._save_cache()
+        return [normalize_cpsc_record(r) for r in raw_records if isinstance(r, dict)]
+
+    async def afetch_nhtsa_vehicle_recalls(self, vehicle: VehicleRecord) -> list[RecallNotice]:
+        params = {
+            "make": vehicle.make.strip(),
+            "model": vehicle.model.strip(),
+            "modelYear": str(vehicle.year),
+        }
+        query_str = urllib.parse.urlencode(sorted(params.items()))
+        url = f"{NHTSA_BASE_URL}?{query_str}"
+        cache_key = f"nhtsa:{self.mode}:{query_str.lower()}"
+
+        if cache_key in self._memory_cache:
+            raw_list = self._memory_cache[cache_key]
+            return [normalize_nhtsa_record(r) for r in raw_list if isinstance(r, dict)]
+
+        self.gate.check("http_get", url)
+
+        if self.mode == "live":
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds, transport=self.async_transport
+            ) as client:
+                resp = await client.get(url)
+                resp.raise_for_status()
+                env = ingest_bytes(resp.content, source_path=url, source_type="tool_output")
+            payload = env.structured_data if isinstance(env.structured_data, dict) else {}
+            raw_results = payload.get("results") or []
+        else:
+            raw_results = self._load_nhtsa_fixture(vehicle)
+
+        self._memory_cache[cache_key] = raw_results
+        self._save_cache()
+        return [normalize_nhtsa_record(r) for r in raw_results if isinstance(r, dict)]
+
+    async def agather_recalls_for_inventory(
+        self,
+        *,
+        keywords: list[str],
+        vehicles: list[VehicleRecord],
+        sweep_since: str = "2026-01-01",
+    ) -> tuple[list[RecallNotice], list[RecallNotice]]:
+        """Async cancellable CPSC + NHTSA recall query for TaskGroup cancellation."""
+        by_id: dict[str, RecallNotice] = {}
+        for notice in await self.afetch_cpsc_recalls(recall_date_start=sweep_since):
+            by_id[notice.recall_id] = notice
+        for kw in keywords:
+            if not kw.strip():
+                continue
+            for notice in await self.afetch_cpsc_recalls(product_name=kw):
+                by_id[notice.recall_id] = notice
+
+        vehicle_notices: list[RecallNotice] = []
+        seen_veh: set[str] = set()
+        for v in vehicles:
+            if v.anomalies:
+                continue
+            for notice in await self.afetch_nhtsa_vehicle_recalls(v):
                 if notice.recall_id not in seen_veh:
                     seen_veh.add(notice.recall_id)
                     vehicle_notices.append(notice)

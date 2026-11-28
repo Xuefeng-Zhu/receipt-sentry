@@ -49,7 +49,13 @@ class Settings:
     approvals_dir: Path = field(default_factory=lambda: REPO_ROOT / "approvals")
     sandbox_port: int = 8766
     dashboard_port: int = 8765
-    poll_interval_seconds: int = 30
+    poll_interval_seconds: float = 10.0
+    demo_step_delay: float = 1.5
+    step_delay_seconds: float = 0.0
+
+    @property
+    def stop_file(self) -> Path:
+        return self.workspace_root / "STOP"
 
     @classmethod
     def from_env(cls, workspace_root: Path | None = None) -> "Settings":
@@ -79,7 +85,11 @@ class Settings:
             approvals_dir=_resolve_dir("RECALL_SENTRY_APPROVALS_DIR", "approvals"),
             sandbox_port=int(os.environ.get("RECALL_SENTRY_SANDBOX_PORT", "8766") or "8766"),
             dashboard_port=int(os.environ.get("RECALL_SENTRY_DASHBOARD_PORT", "8765") or "8765"),
-            poll_interval_seconds=int(
-                os.environ.get("RECALL_SENTRY_POLL_INTERVAL_SECONDS", "30") or "30"
+            poll_interval_seconds=float(
+                os.environ.get("WATCH_INTERVAL")
+                or os.environ.get("RECALL_SENTRY_POLL_INTERVAL_SECONDS")
+                or "10"
             ),
+            demo_step_delay=float(os.environ.get("DEMO_STEP_DELAY", "1.5") or "1.5"),
+            step_delay_seconds=0.0,
         )

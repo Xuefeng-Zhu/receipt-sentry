@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import secrets
+import signal
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -197,12 +198,32 @@ def _render_reminder_ics(
     )
 
 
+def trigger_kill_switch(workspace_root: Path, reason: str = "manual_kill") -> Path:
+    """Write the `STOP` kill-switch sentinel file to halt any active run immediately."""
+    stop_path = workspace_root.resolve() / "STOP"
+    payload = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "reason": reason,
+    }
+    stop_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    return stop_path
+
+
+async def _maybe_step_delay(delay_seconds: float) -> None:
+    if delay_seconds > 0:
+        await asyncio.sleep(delay_seconds)
+    else:
+        await asyncio.sleep(0)
+
+
 async def execute_pipeline(
     settings: Settings,
     *,
     run_prefix: str = "run",
     include_sandbox_demo: bool | None = None,
     reingest_all: bool = False,
+    recall_async_transport: Any = None,
+    return_on_kill: bool = False,
 ) -> RunOutcome:
     """Execute one asynchronous, cancellable Recall Sentry pipeline run."""
     run_id = _make_run_id(run_prefix)
@@ -239,6 +260,7 @@ async def execute_pipeline(
         mode=settings.mode,
         include_sandbox_demo=use_sandbox_fx,
         cache_path=settings.household_dir / ".recall_cache.json",
+        async_transport=recall_async_transport,
     )
     inventory = InventoryDB(settings.household_dir / "inventory.db")
 
@@ -262,8 +284,18 @@ async def execute_pipeline(
 
     sandbox_server = SandboxPortalServer(host="127.0.0.1", port=settings.sandbox_port)
     sandbox_server.start()
+    stop_path = settings.stop_file
+    sigint_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    sigint_installed = False
     try:
-        await asyncio.sleep(0)
+        loop.add_signal_handler(signal.SIGINT, sigint_event.set)
+        sigint_installed = True
+    except (NotImplementedError, RuntimeError, ValueError):
+        sigint_installed = False
+
+    async def _core_pipeline() -> None:
+        await _maybe_step_delay(settings.step_delay_seconds)
 
         # 1. Load household profile & vehicles
         profile_path = settings.household_dir / "profile.json"
@@ -300,7 +332,7 @@ async def execute_pipeline(
 
         extractions: list[ExtractionResult] = []
         for rpath in receipt_files:
-            await asyncio.sleep(0)
+            await _maybe_step_delay(settings.step_delay_seconds)
             gate.check("read_file", str(rpath))
             untrusted = await asyncio.to_thread(ingest_file, rpath)
             outcome.files_scanned += 1
@@ -355,12 +387,11 @@ async def execute_pipeline(
         all_items = [s.to_extracted() for s in stored_items]
         all_vehicles = inventory.list_vehicles()
 
-        # 3. Query CPSC + NHTSA recalls
-        await asyncio.sleep(0)
+        # 3. Query CPSC + NHTSA recalls (async cancellable)
+        await _maybe_step_delay(settings.step_delay_seconds)
         keywords = sorted({it.brand for it in all_items if it.brand.strip()})
         sweep_since = inventory.get_meta("last_sweep_date", "2026-01-01")
-        cpsc_recalls, nhtsa_recalls = await asyncio.to_thread(
-            recall_client.gather_recalls_for_inventory,
+        cpsc_recalls, nhtsa_recalls = await recall_client.agather_recalls_for_inventory(
             keywords=keywords,
             vehicles=all_vehicles,
             sweep_since=sweep_since,
@@ -377,7 +408,7 @@ async def execute_pipeline(
         )
 
         # 4. Match inventory & vehicles against recalls
-        await asyncio.sleep(0)
+        await _maybe_step_delay(settings.step_delay_seconds)
         all_matches = await asyncio.to_thread(
             match_inventory,
             all_items,
@@ -416,7 +447,7 @@ async def execute_pipeline(
         for pm in outcome.product_matches:
             if not pm.actionable or pm.item is None:
                 continue
-            await asyncio.sleep(0)
+            await _maybe_step_delay(settings.step_delay_seconds)
             portal_url = pm.recall.url
             if not portal_url:
                 hits = await asyncio.to_thread(search_client.search, pm.item.brand or pm.item.product_name)
@@ -493,6 +524,7 @@ async def execute_pipeline(
                 "vehicle_matches": len(outcome.vehicle_matches),
                 "claims": len(outcome.claims),
                 "llm_tokens": llm_client.usage.total_tokens,
+                "llm_cost_usd": round(llm_client.usage.estimated_cost_usd, 6),
             },
         )
         outcome.final_trace_hash = trace.last_hash
@@ -538,23 +570,73 @@ async def execute_pipeline(
             encoding="utf-8",
         )
         outcome.final_trace_hash = trace.last_hash
+
+    class _KillSwitchError(Exception):
+        pass
+
+    done_event = asyncio.Event()
+
+    async def _watch_kill_switch() -> None:
+        while not done_event.is_set():
+            if stop_path.exists() or sigint_event.is_set():
+                reason = "SIGINT" if sigint_event.is_set() else "STOP_FILE"
+                if stop_path.exists():
+                    stop_path.unlink(missing_ok=True)
+                trace.log("kill_switch_triggered", step="cancel", data={"reason": reason})
+                raise _KillSwitchError(reason)
+            try:
+                await asyncio.wait_for(done_event.wait(), timeout=0.04)
+            except TimeoutError:
+                continue
+
+    try:
+        async with asyncio.TaskGroup() as tg:
+            core_task = tg.create_task(_core_pipeline())
+            core_task.add_done_callback(lambda _: done_event.set())
+            tg.create_task(_watch_kill_switch())
         return outcome
 
     except asyncio.CancelledError:
+        done_event.set()
         outcome.status = "KILLED"
-        trace.log("run_killed", step="cancel", data={"status": "KILLED"})
+        trace.log(
+            "run_killed",
+            step="cancel",
+            data={"status": "KILLED", "llm_tokens": llm_client.usage.total_tokens},
+        )
         outcome.final_trace_hash = trace.last_hash
+        if return_on_kill:
+            return outcome
         raise
-    except Exception as exc:
+    except ExceptionGroup as eg:
+        done_event.set()
+        if any(isinstance(exc, _KillSwitchError) for exc in eg.exceptions):
+            outcome.status = "KILLED"
+            trace.log(
+                "run_killed",
+                step="cancel",
+                data={"status": "KILLED", "llm_tokens": llm_client.usage.total_tokens},
+            )
+            outcome.final_trace_hash = trace.last_hash
+            if return_on_kill:
+                return outcome
+            raise asyncio.CancelledError("Pipeline killed via kill switch") from None
+        first_exc = eg.exceptions[0]
         outcome.status = "FAILED"
         trace.log(
             "run_failed",
             step="error",
-            data={"status": "FAILED", "error": str(exc)},
+            data={"status": "FAILED", "error": str(first_exc)},
         )
         outcome.final_trace_hash = trace.last_hash
-        raise
+        raise first_exc from None
     finally:
+        done_event.set()
+        if sigint_installed:
+            try:
+                loop.remove_signal_handler(signal.SIGINT)
+            except Exception:
+                pass
         sandbox_server.stop()
 
 
@@ -572,5 +654,6 @@ def run_once_sync(
             run_prefix=run_prefix,
             include_sandbox_demo=include_sandbox_demo,
             reingest_all=reingest_all,
+            return_on_kill=True,
         )
     )

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from recall_sentry import Settings
-from recall_sentry.runner import RunOutcome, run_once_sync
+from recall_sentry.runner import RunOutcome, run_once_sync, trigger_kill_switch
 from recall_sentry.trace import format_replay, verify_trace
 
 
@@ -65,12 +65,22 @@ def main(argv: list[str] | None = None) -> int:
     p_demo = sub.add_parser("demo", help="Run offline deterministic demo against household/")
     p_demo.add_argument("--household-dir", type=Path, default=None)
     p_demo.add_argument("--runs-dir", type=Path, default=None)
+    p_demo.add_argument(
+        "--slow",
+        action="store_true",
+        help="Sleep DEMO_STEP_DELAY seconds (default 1.5) between steps for live dashboard/video",
+    )
+    p_demo.add_argument("--step-delay", type=float, default=None)
 
     p_run = sub.add_parser("run", help="Run the recall check pipeline")
     p_run.add_argument("--once", action="store_true", help="Execute a single pipeline pass and exit")
     p_run.add_argument("--mode", choices=["mock", "live"], default=None)
     p_run.add_argument("--household-dir", type=Path, default=None)
     p_run.add_argument("--runs-dir", type=Path, default=None)
+    p_run.add_argument("--slow", action="store_true", help="Sleep DEMO_STEP_DELAY between steps")
+    p_run.add_argument("--step-delay", type=float, default=None)
+
+    sub.add_parser("kill", help="Activate emergency kill switch (writes STOP file)")
 
     p_verify = sub.add_parser("verify", help="Verify SHA-256 hash chain of a run trace")
     p_verify.add_argument("run_target", help="Run ID or path to run folder / trace.jsonl")
@@ -81,12 +91,21 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = Settings.from_env()
 
+    if args.command == "kill":
+        stop_file = trigger_kill_switch(settings.workspace_root, reason="cli_kill")
+        print(f"KILL SWITCH ARMED: wrote {stop_file}")
+        return 0
+
     if args.command == "demo":
         settings.mode = "mock"
         if args.household_dir is not None:
             settings.household_dir = args.household_dir.resolve()
         if args.runs_dir is not None:
             settings.runs_dir = args.runs_dir.resolve()
+        if args.step_delay is not None:
+            settings.step_delay_seconds = args.step_delay
+        elif args.slow:
+            settings.step_delay_seconds = settings.demo_step_delay
         outcome = run_once_sync(
             settings,
             run_prefix="demo",
@@ -99,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             f"  Audit trace verified: {'OK' if ver.ok else 'FAILED'} "
             f"({ver.event_count} events, sha256={ver.final_hash[:16]}...)"
         )
-        return 0 if ver.ok else 1
+        return 0 if (ver.ok and outcome.status == "COMPLETED") else 1
 
     if args.command == "run":
         if args.mode:
@@ -108,9 +127,13 @@ def main(argv: list[str] | None = None) -> int:
             settings.household_dir = args.household_dir.resolve()
         if args.runs_dir is not None:
             settings.runs_dir = args.runs_dir.resolve()
+        if args.step_delay is not None:
+            settings.step_delay_seconds = args.step_delay
+        elif args.slow:
+            settings.step_delay_seconds = settings.demo_step_delay
         outcome = run_once_sync(settings, run_prefix="run")
         _print_outcome(outcome)
-        return 0
+        return 0 if outcome.status == "COMPLETED" else 1
 
     if args.command == "verify":
         target = _resolve_run_target(settings, args.run_target)

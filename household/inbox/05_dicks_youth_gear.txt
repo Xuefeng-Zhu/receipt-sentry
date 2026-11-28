@@ -1,0 +1,15 @@
+Retailer: Dick's Sporting Goods
+Order Number: DSG-77120499
+Purchase Date: 2026-10-19
+
+Items Purchased:
+- Giro Scamp II Youth MIPS Bike Helmet
+  Brand: Giro
+  Model: GIRO-SCAMP2
+  SKU: DSG-88412
+  Qty: 1
+  Price: $49.99
+
+Subtotal: $49.99
+Tax: $4.00
+Order Total: $53.99

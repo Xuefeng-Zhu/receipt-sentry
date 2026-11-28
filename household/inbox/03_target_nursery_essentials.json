@@ -1,0 +1,31 @@
+{
+  "retailer": "Target.com",
+  "order_id": "TGT-902811442",
+  "purchase_date": "2026-09-18",
+  "items": [
+    {
+      "brand": "Hatch",
+      "product_name": "Hatch Rest+ Baby Sound Machine and Night Light",
+      "model": "REST-PLUS-2ND",
+      "sku": "TGT-83910021",
+      "upc": "085000622415",
+      "quantity": 1,
+      "unit_price": 69.99,
+      "line_total": 69.99
+    },
+    {
+      "brand": "OXO Tot",
+      "product_name": "OXO Tot Stick & Stay Silicone Divided Plate Set",
+      "model": "OXO-61129200",
+      "sku": "TGT-77412900",
+      "upc": "719812942926",
+      "quantity": 1,
+      "unit_price": 24.99,
+      "line_total": 24.99
+    }
+  ],
+  "subtotal": 94.98,
+  "tax": 7.60,
+  "shipping": 0.00,
+  "total": 102.58
+}

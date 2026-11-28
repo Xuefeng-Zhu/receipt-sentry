@@ -1,0 +1,25 @@
+{
+  "household_name": "Rivera Family (Sandbox Demo Household)",
+  "contact": {
+    "full_name": "Alex Rivera",
+    "contact_email": "alex.rivera@sandbox.local",
+    "phone": "555-019-2834",
+    "street": "742 Evergreen Terrace",
+    "city": "Austin",
+    "state": "TX",
+    "postal_code": "78701",
+    "country": "US"
+  },
+  "members": [
+    {"name": "Maya Rivera", "age_years": 2, "role": "child"},
+    {"name": "Leo Rivera", "age_years": 6, "role": "child"}
+  ],
+  "vehicles": [
+    {
+      "make": "Honda",
+      "model": "Odyssey",
+      "year": 2022,
+      "vin": "5FNRL6H7XNB000001"
+    }
+  ]
+}

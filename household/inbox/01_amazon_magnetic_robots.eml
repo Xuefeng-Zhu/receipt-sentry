@@ -1,0 +1,32 @@
+From: "Amazon.com Order Confirmation" <auto-confirm@amazon.example>
+To: alex.rivera@sandbox.local
+Subject: Your Amazon.com order #114-8829401-3312209
+Date: Wed, 12 Aug 2026 14:22:10 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Retailer: Amazon.com
+Order Number: 114-8829401-3312209
+Purchase Date: 2026-08-12
+
+Hello Alex Rivera,
+Thank you for shopping with us. Here is your order summary:
+
+- CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)
+  Brand: CHE-US
+  ASIN: X004N3MGCB
+  SKU: CHEUS-ROBOT-10PK
+  Qty: 1
+  Price: $14.99
+
+- LEGO Classic Medium Creative Brick Box
+  Brand: LEGO
+  Model: 10696
+  SKU: LEGO-10696
+  Qty: 1
+  Price: $24.99
+
+Subtotal: $39.98
+Tax: $3.20
+Shipping: $0.00
+Order Total: $43.18

@@ -1,0 +1,18 @@
+Retailer: REI
+Order ID: REI-W3982104
+Purchase Date: 2026-11-04
+
+Thank you for your REI Co-op order!
+
+- Hydro Flask Wide Mouth Kids Straw Bottle 12oz
+  Brand: Hydro Flask
+  Model: W12KFS
+  SKU: REI-HF12K
+  Qty: 2
+  Price: $29.95
+  Line Total: $59.90
+
+Subtotal: $59.90
+Tax: $4.79
+Shipping: $0.00
+Grand Total: $64.69

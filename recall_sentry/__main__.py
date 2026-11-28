@@ -1,13 +1,24 @@
-"""CLI entrypoint: `python -m recall_sentry demo | run --once | verify <run> | replay <run>`."""
+"""CLI entrypoint:
+`python -m recall_sentry demo | run --once | watch | sweep | dashboard | kill | verify <run> | replay <run> | approvals`.
+"""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
+import time
 from pathlib import Path
 
 from recall_sentry import Settings
-from recall_sentry.runner import RunOutcome, run_once_sync, trigger_kill_switch
+from recall_sentry.dashboard import DashboardServer, run_terminal_tail
+from recall_sentry.runner import (
+    RunOutcome,
+    list_approvals,
+    run_once_sync,
+    trigger_kill_switch,
+    watch_inbox,
+)
 from recall_sentry.trace import format_replay, verify_trace
 
 
@@ -80,7 +91,27 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--slow", action="store_true", help="Sleep DEMO_STEP_DELAY between steps")
     p_run.add_argument("--step-delay", type=float, default=None)
 
+    p_watch = sub.add_parser("watch", help="Poll household/inbox for new receipts and run automatically")
+    p_watch.add_argument("--interval", type=float, default=None, help="Override WATCH_INTERVAL seconds (default 10)")
+    p_watch.add_argument("--max-runs", type=int, default=None)
+    p_watch.add_argument("--mode", choices=["mock", "live"], default=None)
+    p_watch.add_argument("--household-dir", type=Path, default=None)
+    p_watch.add_argument("--runs-dir", type=Path, default=None)
+
+    p_sweep = sub.add_parser("sweep", help="Re-check entire inventory against recalls")
+    p_sweep.add_argument("--mode", choices=["mock", "live"], default=None)
+    p_sweep.add_argument("--household-dir", type=Path, default=None)
+    p_sweep.add_argument("--runs-dir", type=Path, default=None)
+
+    p_dash = sub.add_parser("dashboard", help="Serve live SSE monitoring dashboard on 127.0.0.1:8765")
+    p_dash.add_argument("--host", default="127.0.0.1")
+    p_dash.add_argument("--port", type=int, default=None)
+    p_dash.add_argument("--tail", action="store_true", help="Terminal tail mode instead of HTTP UI")
+
     sub.add_parser("kill", help="Activate emergency kill switch (writes STOP file)")
+
+    p_approvals = sub.add_parser("approvals", help="List parked external claim approvals")
+    p_approvals.add_argument("--approvals-dir", type=Path, default=None)
 
     p_verify = sub.add_parser("verify", help="Verify SHA-256 hash chain of a run trace")
     p_verify.add_argument("run_target", help="Run ID or path to run folder / trace.jsonl")
@@ -95,6 +126,69 @@ def main(argv: list[str] | None = None) -> int:
         stop_file = trigger_kill_switch(settings.workspace_root, reason="cli_kill")
         print(f"KILL SWITCH ARMED: wrote {stop_file}")
         return 0
+
+    if args.command == "approvals":
+        ap_dir = args.approvals_dir.resolve() if args.approvals_dir else settings.approvals_dir
+        items = list_approvals(ap_dir)
+        if not items:
+            print(f"No parked approvals in {ap_dir}")
+            return 0
+        print(f"Parked approvals ({len(items)}) in {ap_dir}:")
+        for rec in items:
+            shot = f" screenshot={rec.get('screenshot')}" if rec.get("screenshot") else ""
+            print(
+                f"  - [{rec.get('status', 'PENDING')}] {rec.get('recall_id')} | "
+                f"url={rec.get('portal_url')}{shot} | file={rec.get('_file')}"
+            )
+        return 0
+
+    if args.command == "dashboard":
+        if args.tail:
+            return run_terminal_tail(settings)
+        with DashboardServer(settings, host=args.host, port=args.port) as srv:
+            print(f"Recall Sentry Live Dashboard listening on {srv.base_url} (Ctrl+C to stop)")
+            try:
+                while True:
+                    time.sleep(0.5)
+            except KeyboardInterrupt:
+                print("\nStopping dashboard...")
+        return 0
+
+    if args.command == "watch":
+        if args.mode:
+            settings.mode = args.mode
+        if args.household_dir is not None:
+            settings.household_dir = args.household_dir.resolve()
+        if args.runs_dir is not None:
+            settings.runs_dir = args.runs_dir.resolve()
+        interval = args.interval if args.interval is not None else settings.poll_interval_seconds
+        print(
+            f"Watching {settings.household_dir / 'inbox'} every {interval:.1f}s "
+            f"(touch {settings.stop_file} or Ctrl+C to stop)..."
+        )
+        try:
+            asyncio.run(
+                watch_inbox(
+                    settings,
+                    interval_seconds=interval,
+                    max_runs=args.max_runs,
+                    on_run=_print_outcome,
+                )
+            )
+        except KeyboardInterrupt:
+            return 0
+        return 0
+
+    if args.command == "sweep":
+        if args.mode:
+            settings.mode = args.mode
+        if args.household_dir is not None:
+            settings.household_dir = args.household_dir.resolve()
+        if args.runs_dir is not None:
+            settings.runs_dir = args.runs_dir.resolve()
+        outcome = run_once_sync(settings, run_prefix="sweep")
+        _print_outcome(outcome)
+        return 0 if outcome.status == "COMPLETED" else 1
 
     if args.command == "demo":
         settings.mode = "mock"

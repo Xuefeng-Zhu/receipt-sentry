@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import secrets
 import signal
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from recall_sentry import Settings
 from recall_sentry.browser import execute_browser_claim
@@ -657,3 +658,89 @@ def run_once_sync(
             return_on_kill=True,
         )
     )
+
+
+def list_approvals(approvals_dir: Path) -> list[dict[str, Any]]:
+    """Return all parked approval request documents sorted by filename."""
+    if not approvals_dir.is_dir():
+        return []
+    records: list[dict[str, Any]] = []
+    for p in sorted(approvals_dir.glob("*.json")):
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(doc, dict):
+                doc["_file"] = str(p)
+                records.append(doc)
+        except (OSError, json.JSONDecodeError):
+            continue
+    return records
+
+
+def _inbox_sha_set(inbox_dir: Path) -> set[str]:
+    if not inbox_dir.is_dir():
+        return set()
+    shas: set[str] = set()
+    for p in sorted(inbox_dir.iterdir()):
+        if p.is_file() and p.suffix.lower() in SUPPORTED_RECEIPT_EXTS:
+            try:
+                shas.add(hashlib.sha256(p.read_bytes()).hexdigest())
+            except OSError:
+                continue
+    return shas
+
+
+async def watch_inbox(
+    settings: Settings,
+    *,
+    interval_seconds: float | None = None,
+    max_runs: int | None = None,
+    on_run: Callable[[RunOutcome], None] | None = None,
+) -> list[RunOutcome]:
+    """Poll `household/inbox/` every `WATCH_INTERVAL` seconds and run when new files appear.
+
+    Honours `STOP` file immediately between and during runs.
+    """
+    poll = interval_seconds if interval_seconds is not None else settings.poll_interval_seconds
+    inbox_dir = settings.household_dir / "inbox"
+    inventory = InventoryDB(settings.household_dir / "inventory.db")
+    seen_shas = {sha for sha in _inbox_sha_set(inbox_dir) if inventory.is_file_ingested(sha)}
+    outcomes: list[RunOutcome] = []
+
+    while True:
+        if settings.stop_file.exists():
+            settings.stop_file.unlink(missing_ok=True)
+            break
+
+        current_shas = _inbox_sha_set(inbox_dir)
+        new_shas = current_shas - seen_shas
+        if new_shas:
+            outcome = await execute_pipeline(
+                settings,
+                run_prefix="watch",
+                return_on_kill=True,
+            )
+            outcomes.append(outcome)
+            if on_run is not None:
+                on_run(outcome)
+            if outcome.status == "KILLED":
+                break
+            seen_shas |= current_shas
+            if max_runs is not None and len(outcomes) >= max_runs:
+                break
+
+        # Sleep in tiny increments so STOP file interrupts wait promptly
+        remaining = max(0.05, float(poll))
+        step = min(0.1, remaining)
+        elapsed = 0.0
+        stopped = False
+        while elapsed < remaining:
+            if settings.stop_file.exists():
+                settings.stop_file.unlink(missing_ok=True)
+                stopped = True
+                break
+            await asyncio.sleep(min(step, remaining - elapsed))
+            elapsed += step
+        if stopped:
+            break
+
+    return outcomes

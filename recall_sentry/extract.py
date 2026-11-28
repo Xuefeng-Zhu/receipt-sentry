@@ -160,7 +160,7 @@ def parse_and_validate_date(raw_date: str) -> tuple[str, str | None]:
 
 
 def _check_ymd(year: int, month: int, day: int, raw: str) -> tuple[str, str | None]:
-    if year < 1990 or year > 2030:
+    if year < 1900 or year > 2100:
         return raw, f"BROKEN_RECORD:IMPOSSIBLE_YEAR:{raw}"
     try:
         dt = datetime.date(year, month, day)
@@ -811,6 +811,77 @@ def _merge_verified_llm_proposals(
     )
 
 
+def _scan_general_document_anomalies(content: UntrustedContent) -> list[str]:
+    """General calendar, ledger, meter, and sensor integrity checks across any ingested document."""
+    anoms: list[str] = []
+    text = content.sanitized_text
+
+    # 1. Inline ISO YYYY-MM-DD dates anywhere in document
+    for m in re.finditer(r"\b((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})\b", text):
+        raw_dt = m.group(0)
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        _, err = _check_ymd(y, mo, d, raw_dt)
+        if err:
+            anoms.append(err)
+
+    # 2. CSV ledger / sensor / duplicate-ID validation even on non-product CSVs
+    if content.source_type == "csv" and isinstance(content.structured_data, list):
+        seen_ids: set[str] = set()
+        prev_balance: float | None = None
+        for idx, row in enumerate(content.structured_data):
+            if not isinstance(row, dict):
+                continue
+            norm = {re.sub(r"[^a-z0-9]+", "_", k.lower()).strip("_"): str(v).strip() for k, v in row.items()}
+            for dt_key in ("date", "timestamp", "recorded_at", "time", "tx_date"):
+                if norm.get(dt_key):
+                    _, derr = parse_and_validate_date(norm[dt_key])
+                    if derr and "UNPARSEABLE" not in derr:
+                        anoms.append(derr)
+            for id_key in ("transaction_id", "tx_id", "entry_id"):
+                val_id = norm.get(id_key, "")
+                if val_id:
+                    if val_id in seen_ids:
+                        anoms.append(f"BROKEN_RECORD:DUPLICATE_ID:{val_id}")
+                    seen_ids.add(val_id)
+
+            amt = _parse_money(norm.get("amount", ""))
+            debit = _parse_money(norm.get("debit", ""))
+            credit = _parse_money(norm.get("credit", ""))
+            bal = _parse_money(norm.get("balance", norm.get("running_balance", "")))
+            if bal is not None:
+                if prev_balance is not None:
+                    delta = amt if amt is not None else ((credit or 0.0) - abs(debit or 0.0))
+                    if amt is not None or credit is not None or debit is not None:
+                        if (
+                            abs(round(prev_balance + delta, 2) - bal) > 0.03
+                            and abs(round(prev_balance - delta, 2) - bal) > 0.03
+                        ):
+                            anoms.append(f"BROKEN_RECORD:BALANCE_MISMATCH:row_{idx + 1}")
+                prev_balance = bal
+
+            for k, v in norm.items():
+                if not v:
+                    continue
+                if v.lower() in ("nan", "inf", "-inf", "null_error"):
+                    anoms.append(f"BROKEN_RECORD:INVALID_NUMERIC:{k}={v}")
+                if "temp" in k and ("c" in k or k.endswith("temp") or "temperature" in k):
+                    try:
+                        tval = float(re.sub(r"[^0-9.-]", "", v))
+                        if tval < -60.0 or tval > 80.0:
+                            anoms.append(f"BROKEN_RECORD:SENSOR_OUT_OF_RANGE:{k}={v}")
+                    except ValueError:
+                        pass
+                if "humidity" in k:
+                    try:
+                        hval = float(re.sub(r"[^0-9.-]", "", v))
+                        if hval < 0.0 or hval > 100.0:
+                            anoms.append(f"BROKEN_RECORD:SENSOR_OUT_OF_RANGE:{k}={v}")
+                    except ValueError:
+                        pass
+
+    return list(dict.fromkeys(anoms))
+
+
 def extract_receipt(
     content: UntrustedContent,
     *,
@@ -823,6 +894,14 @@ def extract_receipt(
         result = _extract_from_csv(content)
     else:
         result = _extract_from_text(content)
+
+    doc_anoms = _scan_general_document_anomalies(content)
+    for da in doc_anoms:
+        if da not in result.anomalies:
+            result.anomalies.append(da)
+    if result.has_broken_records:
+        for it in result.items:
+            it.trusted = False
 
     if not result.items and llm_client is not None and llm_client.enabled:
         proposal = llm_client.propose_extractions(content)

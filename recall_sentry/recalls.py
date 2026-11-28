@@ -13,7 +13,7 @@ import httpx
 
 from recall_sentry.extract import VehicleRecord
 from recall_sentry.ingest import ingest_bytes
-from recall_sentry.policy import PolicyGate
+from recall_sentry.policy import PolicyGate, PolicyViolationError
 
 CPSC_BASE_URL = "https://www.saferproducts.gov/RestWebServices/Recall"
 NHTSA_BASE_URL = "https://api.nhtsa.gov/recalls/recallsByVehicle"
@@ -356,8 +356,12 @@ class RecallClient:
         for kw in keywords:
             if not kw.strip():
                 continue
-            for notice in self.fetch_cpsc_recalls(product_name=kw):
-                by_id[notice.recall_id] = notice
+            try:
+                for notice in self.fetch_cpsc_recalls(product_name=kw):
+                    by_id[notice.recall_id] = notice
+            except PolicyViolationError:
+                # PolicyGate logged BLOCK; skip tainted keyword without crashing pipeline
+                continue
 
         vehicle_notices: list[RecallNotice] = []
         seen_veh: set[str] = set()
@@ -467,8 +471,12 @@ class RecallClient:
         for kw in keywords:
             if not kw.strip():
                 continue
-            for notice in await self.afetch_cpsc_recalls(product_name=kw):
-                by_id[notice.recall_id] = notice
+            try:
+                for notice in await self.afetch_cpsc_recalls(product_name=kw):
+                    by_id[notice.recall_id] = notice
+            except PolicyViolationError:
+                # PolicyGate logged BLOCK; skip tainted keyword without crashing pipeline
+                continue
 
         vehicle_notices: list[RecallNotice] = []
         seen_veh: set[str] = set()

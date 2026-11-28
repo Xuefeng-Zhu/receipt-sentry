@@ -1,0 +1,26 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+
+# Python bytecode & test caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Runtime state & artifacts
+runs/
+approvals/
+household/inventory.db
+household/inventory.db-journal
+household/inventory.db-wal
+household/inventory.db-shm
+household/.recall_cache.json
+STOP

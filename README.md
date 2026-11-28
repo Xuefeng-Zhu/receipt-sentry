@@ -25,6 +25,20 @@ What `demo` does end-to-end:
 
 ---
 
+## Dashboard
+
+`python -m recall_sentry dashboard` opens a local product UI at http://127.0.0.1:8765 (stdlib server, no build step, works offline):
+
+| Overview | Recall detail |
+| --- | --- |
+| ![Overview](docs/screenshots/overview.png) | ![Recall detail](docs/screenshots/recall-detail.png) |
+| **Approvals** (real-site claims wait for you, PII masked) | **Agent activity** (live SSE feed of tool calls and policy decisions) |
+| ![Approvals](docs/screenshots/approvals.png) | ![Activity](docs/screenshots/activity.png) |
+| **Audit log** (hash chain verified per run) | **Guardrails** (PolicyGate rules enforced in code, with hit counts) |
+| ![Audit](docs/screenshots/audit.png) | ![Guardrails](docs/screenshots/guardrails.png) |
+
+The **Stop agent** button in the top bar is the kill switch: it writes `STOP`, and the running pipeline cancels every pending HTTP and browser call immediately.
+
 ## Live Dashboard, Slow Demo & Emergency Kill Switch
 
 Open **Terminal 1** to start the live Server-Sent Events (SSE) safety monitor on `http://127.0.0.1:8765`:

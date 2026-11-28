@@ -183,7 +183,7 @@ def test_live_dashboard_serves_html_sse_chain_status_and_post_kill(tmp_path: Pat
         with httpx.Client(trust_env=False, timeout=5.0) as client:
             r_html = client.get(f"{dash.base_url}/")
             assert r_html.status_code == 200
-            assert "EMERGENCY KILL SWITCH" in r_html.text
+            assert "Stop agent" in r_html.text and "/app.js" in r_html.text
 
             r_status = client.get(f"{dash.base_url}/status")
             assert r_status.status_code == 200
@@ -247,3 +247,25 @@ def test_watch_command_detects_new_receipt_and_honours_stop(
     rc = cli_main(["approvals", "--approvals-dir", str(settings.approvals_dir)])
     assert rc == 0
     assert "CPSC-27096" in capsys.readouterr().out
+
+
+def test_dashboard_api_and_static_paths_are_contained(tmp_path):
+    """New product UI: JSON API answers, static assets serve, path traversal is refused."""
+    import httpx
+    from recall_sentry import Settings
+    from recall_sentry.dashboard import DashboardServer
+
+    settings = Settings.from_env()
+    settings.runs_dir = tmp_path / "runs"
+    settings.runs_dir.mkdir()
+    with DashboardServer(settings, port=0) as srv, httpx.Client(trust_env=False) as http:
+        base = srv.base_url
+        assert http.get(f"{base}/app.js").status_code == 200
+        assert http.get(f"{base}/app.css").status_code == 200
+        ov = http.get(f"{base}/api/overview").json()
+        assert ov["has_run"] is False
+        assert http.get(f"{base}/api/approvals").status_code == 200
+        assert http.get(f"{base}/api/guardrails").status_code == 200
+        assert http.get(f"{base}/artifacts/..%2F..%2Fetc/passwd").status_code in (400, 403, 404)
+        assert http.get(f"{base}/fixture-images/..%2F..%2F.env").status_code == 404
+        assert http.get(f"{base}/fixture-images/CHE-US1_0.png").status_code == 200

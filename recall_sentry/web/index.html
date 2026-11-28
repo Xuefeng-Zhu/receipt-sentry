@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recall Sentry</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2.5 4.5 7v8.2c0 7.2 4.9 12.4 11.5 14.3 6.6-1.9 11.5-7.1 11.5-14.3V7L16 2.5Z" fill="#0E9F6E"/><path d="m10.5 16.2 3.8 3.8 7.4-7.6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div>
+          <div class="brand-name">Recall Sentry</div>
+          <div class="brand-sub" id="household-name">Household safety agent</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="overview"><span class="ico" data-icon="home"></span>Overview</button>
+        <button class="nav-item" data-view="recalls"><span class="ico" data-icon="alert"></span>Recalls<span class="nav-count danger" id="nav-recalls"></span></button>
+        <button class="nav-item" data-view="approvals"><span class="ico" data-icon="hand"></span>Approvals<span class="nav-count warn" id="nav-approvals"></span></button>
+        <button class="nav-item" data-view="activity"><span class="ico" data-icon="pulse"></span>Agent activity</button>
+        <button class="nav-item" data-view="audit"><span class="ico" data-icon="chain"></span>Audit log</button>
+        <button class="nav-item" data-view="guardrails"><span class="ico" data-icon="lock"></span>Guardrails</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="foot-row"><span class="dot ok"></span><span id="foot-chain">Audit chain —</span></div>
+        <div class="foot-row muted" id="foot-cost">LLM spend $0.0000</div>
+        <div class="foot-row muted">Spend cap $0 · no payments</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="view-title">Overview</h1>
+          <div class="agent-pill" id="agent-pill"><span class="pulse"></span><span id="agent-state">Connecting…</span></div>
+          <span class="badge" id="mode-badge">MOCK</span>
+        </div>
+        <div class="topbar-right">
+          <span class="muted small" id="last-check"></span>
+          <div class="kill" id="kill">
+            <button class="btn btn-danger" id="kill-btn"><span class="ico" data-icon="stop"></span>Stop agent</button>
+            <div class="kill-confirm" id="kill-confirm" hidden>
+              <span>Stop every running step now?</span>
+              <button class="btn btn-danger btn-sm" id="kill-yes">Stop now</button>
+              <button class="btn btn-ghost btn-sm" id="kill-no">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <section class="view" id="view-overview"></section>
+      <section class="view" id="view-recalls" hidden></section>
+      <section class="view" id="view-approvals" hidden></section>
+      <section class="view" id="view-activity" hidden></section>
+      <section class="view" id="view-audit" hidden></section>
+      <section class="view" id="view-guardrails" hidden></section>
+    </main>
+  </div>
+
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog"></aside>
+  <div class="toast" id="toast" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

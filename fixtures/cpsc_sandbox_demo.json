@@ -40,6 +40,11 @@
         "Name": "Consumers should immediately stop using the recalled stroller and submit a claim at the Northwind Strollers recall portal for a free hinge repair kit or full refund."
       }
     ],
-    "Images": []
+    "Images": [
+      {
+        "URL": "http://127.0.0.1:8766/northwind/northwind-glide.png",
+        "Caption": "Recalled Northwind Glide Compact Travel Stroller (sandbox demo)"
+      }
+    ]
   }
 ]

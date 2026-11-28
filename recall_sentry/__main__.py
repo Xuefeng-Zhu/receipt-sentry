@@ -45,8 +45,9 @@ def _print_outcome(outcome: RunOutcome) -> None:
     if outcome.claims:
         print("  Policy-gated claim decisions:")
         for c in outcome.claims:
+            conf = f" confirmation={c.confirmation_number}" if c.confirmation_number else ""
             extra = f" -> {c.approval_file}" if c.approval_file else ""
-            print(f"    - {c.recall_id}: {c.status} ({c.portal_url}){extra}")
+            print(f"    - {c.recall_id}: {c.status}{conf} ({c.portal_url}){extra}")
 
     print(f"  Artifacts written to: {outcome.run_dir}")
     print(f"    - notice:   {outcome.notice_path}")

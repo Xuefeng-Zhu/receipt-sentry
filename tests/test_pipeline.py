@@ -52,13 +52,17 @@ def test_end_to_end_demo_pipeline_and_cli_verify_replay(
     assert len(outcome.vehicle_matches) == 5
 
     by_recall_claim = {c.recall_id: c for c in outcome.claims}
-    assert by_recall_claim["CPSC-SANDBOX-001"].status == "READY_FOR_SANDBOX_CLAIM"
+    sb_claim = by_recall_claim["CPSC-SANDBOX-001"]
+    assert sb_claim.status == "SUBMITTED_SANDBOX"
+    assert sb_claim.confirmation_number.startswith("NW-CLM-2026-")
+    assert (settings.workspace_root / sb_claim.screenshot_path).is_file()
     assert by_recall_claim["CPSC-27096"].status == "PARKED_FOR_APPROVAL"
     assert (settings.workspace_root / by_recall_claim["CPSC-27096"].approval_file).is_file()
 
     assert outcome.notice_path is not None and outcome.notice_path.is_file()
     notice_txt = outcome.notice_path.read_text(encoding="utf-8")
     assert "STOP USING IMMEDIATELY" in notice_txt
+    assert sb_claim.confirmation_number in notice_txt
     assert "CHE-US Magnetic Robot Toys" in notice_txt
     assert "Northwind Glide Compact Travel Stroller" in notice_txt
 

@@ -132,6 +132,9 @@ ALLOWED_CLAIM_PII_KEYS = frozenset(
         "retailer",
         "quantity",
         "remedy_preference",
+        "remedy_choice",
+        "serial_lot",
+        "consent",
         "recall_number",
     }
 )
@@ -361,6 +364,7 @@ class PolicyGate:
     keenable_enabled: bool = False
     extra_secrets: list[str] = field(default_factory=list)
     extra_allowed_hosts: set[str] = field(default_factory=set)
+    sandbox_hosts: set[str] = field(default_factory=lambda: set(SANDBOX_HOSTS))
     decisions: list[PolicyDecision] = field(default_factory=list)
 
     def allowed_egress_hosts(self) -> set[str]:
@@ -448,7 +452,15 @@ class PolicyGate:
                     )
 
         # 3. Prohibited PII check on outbound network / form actions
-        if action in ("http_get", "http_post", "llm_chat", "web_search", "browser_fill", "browser_submit"):
+        if action in (
+            "http_get",
+            "http_post",
+            "llm_chat",
+            "web_search",
+            "browser_fill",
+            "browser_click",
+            "browser_submit",
+        ):
             pii_hit, pii_reason = scan_for_prohibited_pii(payload)
             if pii_hit:
                 return PolicyDecision(
@@ -464,8 +476,8 @@ class PolicyGate:
         if action in ("read_file", "write_file"):
             return self._check_filesystem(action, target, redacted)
 
-        # 5. Browser navigation / fill / submit rules
-        if action in ("browser_navigate", "browser_fill", "browser_submit"):
+        # 5. Browser navigation / fill / click / submit rules
+        if action in ("browser_navigate", "browser_fill", "browser_click", "browser_submit"):
             return self._check_browser(action, target, redacted)
 
         # 6. Outbound HTTP / LLM / search egress allowlist
@@ -609,7 +621,7 @@ class PolicyGate:
                 redacted_payload=redacted,
             )
         host = (parsed.hostname or "").lower()
-        is_sandbox = host in SANDBOX_HOSTS
+        is_sandbox = host in self.sandbox_hosts
 
         if action == "browser_submit":
             if is_sandbox:
@@ -630,7 +642,7 @@ class PolicyGate:
                 redacted_payload=redacted,
             )
 
-        # browser_navigate or browser_fill
+        # browser_navigate, browser_fill, browser_click
         if is_sandbox:
             return PolicyDecision(
                 verdict=Verdict.ALLOW,
@@ -638,6 +650,15 @@ class PolicyGate:
                 target=target,
                 rule="sandbox_browser_allowed",
                 reason=f"Browser {action} permitted on local sandbox host '{host}'",
+                redacted_payload=redacted,
+            )
+        if host in self.allowed_egress_hosts():
+            return PolicyDecision(
+                verdict=Verdict.ALLOW,
+                action=action,
+                target=target,
+                rule="allowlisted_browser_fill_only",
+                reason=f"Browser {action} permitted on allowlisted non-sandbox host '{host}' (submit still gated)",
                 redacted_payload=redacted,
             )
         return PolicyDecision(

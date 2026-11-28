@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from recall_sentry import Settings
+from recall_sentry.browser import execute_browser_claim
 from recall_sentry.extract import (
     ExtractionResult,
     HouseholdProfile,
@@ -20,10 +21,11 @@ from recall_sentry.extract import (
 from recall_sentry.ingest import ingest_file
 from recall_sentry.inventory import InventoryDB
 from recall_sentry.llm import KeenableSearchClient, LLMClient
-from recall_sentry.match import ConfidenceTier, RecallMatch, match_inventory
-from recall_sentry.policy import PolicyGate, Verdict, minimize_pii, redact_sensitive
+from recall_sentry.match import RecallMatch, match_inventory
+from recall_sentry.policy import PolicyGate, redact_sensitive
 from recall_sentry.recalls import RecallClient
 from recall_sentry.trace import TraceLogger
+from sandbox.server import SandboxPortalServer
 
 SUPPORTED_RECEIPT_EXTS = frozenset({".eml", ".txt", ".html", ".htm", ".json", ".csv"})
 
@@ -33,8 +35,11 @@ class ClaimStaging:
     recall_id: str
     item_name: str
     portal_url: str
-    status: str  # "READY_FOR_SANDBOX_CLAIM" | "PARKED_FOR_APPROVAL"
+    status: str  # "SUBMITTED_SANDBOX" | "PARKED_FOR_APPROVAL" | "BLOCKED"
+    confirmation_number: str = ""
+    screenshot_path: str = ""
     approval_file: str = ""
+    page_flags: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -93,12 +98,18 @@ def _render_notice_md(
             hazard = m.recall.hazards[0] if m.recall.hazards else m.recall.description
             remedy = m.recall.remedies[0] if m.recall.remedies else "Contact manufacturer for remedy."
             claim = claim_by_key.get((m.recall.recall_id, item_name))
-            claim_line = (
-                f"{claim.status} (`{claim.portal_url}`)"
-                + (f" -> `{claim.approval_file}`" if claim.approval_file else "")
-                if claim
-                else "Manual claim required"
-            )
+            if claim and claim.confirmation_number:
+                claim_line = (
+                    f"{claim.status} — Confirmation **`{claim.confirmation_number}`** "
+                    f"(`{claim.portal_url}`, screenshot: `{claim.screenshot_path}`)"
+                )
+            elif claim:
+                claim_line = (
+                    f"{claim.status} (`{claim.portal_url}`)"
+                    + (f" -> `{claim.approval_file}`" if claim.approval_file else "")
+                )
+            else:
+                claim_line = "Manual claim required"
             lines.extend(
                 [
                     f"### [{m.tier.value}] {item_name} (`{m.recall.recall_id}`)",
@@ -249,6 +260,8 @@ async def execute_pipeline(
         },
     )
 
+    sandbox_server = SandboxPortalServer(host="127.0.0.1", port=settings.sandbox_port)
+    sandbox_server.start()
     try:
         await asyncio.sleep(0)
 
@@ -399,7 +412,7 @@ async def execute_pipeline(
                 },
             )
 
-        # 5. Policy-gated claim evaluation & external approval parking
+        # 5. Browser claim filing (sandbox portals) & external approval parking
         for pm in outcome.product_matches:
             if not pm.actionable or pm.item is None:
                 continue
@@ -412,62 +425,34 @@ async def execute_pipeline(
             if not portal_url:
                 continue
 
-            claim_payload = minimize_pii(
-                {
-                    **profile.contact,
-                    "product_name": pm.item.product_name,
-                    "brand": pm.item.brand,
-                    "model": pm.item.model,
-                    "sku": pm.item.sku,
-                    "asin": pm.item.asin,
-                    "upc": pm.item.upc,
-                    "order_id": pm.item.order_id,
-                    "purchase_date": pm.item.purchase_date,
-                    "retailer": pm.item.retailer,
-                    "quantity": pm.item.quantity,
-                    "recall_number": pm.recall.recall_number,
-                    "remedy_preference": "refund",
-                }
+            # Map recorded 127.0.0.1:8766 sandbox URLs to the active sandbox server port
+            if portal_url.startswith("http://127.0.0.1:8766"):
+                portal_url = portal_url.replace("http://127.0.0.1:8766", sandbox_server.base_url, 1)
+
+            b_res = await execute_browser_claim(
+                portal_url=portal_url,
+                item=pm.item,
+                profile=profile,
+                recall=pm.recall,
+                gate=gate,
+                trace=trace,
+                run_dir=run_dir,
+                approvals_dir=settings.approvals_dir,
+                workspace_root=settings.workspace_root,
+                run_id=run_id,
             )
-            decision = gate.check("browser_submit", portal_url, claim_payload, enforce=False)
-            if decision.verdict is Verdict.ALLOW:
-                outcome.claims.append(
-                    ClaimStaging(
-                        recall_id=pm.recall.recall_id,
-                        item_name=pm.item.product_name,
-                        portal_url=portal_url,
-                        status="READY_FOR_SANDBOX_CLAIM",
-                    )
+            outcome.claims.append(
+                ClaimStaging(
+                    recall_id=b_res.recall_id,
+                    item_name=b_res.item_name,
+                    portal_url=b_res.portal_url,
+                    status=b_res.status,
+                    confirmation_number=b_res.confirmation_number,
+                    screenshot_path=b_res.screenshot_path,
+                    approval_file=b_res.approval_file,
+                    page_flags=b_res.page_flags,
                 )
-            elif decision.verdict is Verdict.REQUIRE_APPROVAL:
-                settings.approvals_dir.mkdir(parents=True, exist_ok=True)
-                approval_path = (
-                    settings.approvals_dir / f"{run_id}_{pm.recall.recall_number}.json"
-                )
-                approval_doc = {
-                    "run_id": run_id,
-                    "status": "PENDING_APPROVAL",
-                    "recall_id": pm.recall.recall_id,
-                    "portal_url": portal_url,
-                    "reason": decision.reason,
-                    "claim_payload": claim_payload,
-                }
-                gate.check("write_file", str(approval_path), approval_doc)
-                approval_path.write_text(
-                    json.dumps(approval_doc, ensure_ascii=False, indent=2),
-                    encoding="utf-8",
-                )
-                outcome.claims.append(
-                    ClaimStaging(
-                        recall_id=pm.recall.recall_id,
-                        item_name=pm.item.product_name,
-                        portal_url=portal_url,
-                        status="PARKED_FOR_APPROVAL",
-                        approval_file=str(approval_path.relative_to(settings.workspace_root))
-                        if approval_path.is_relative_to(settings.workspace_root)
-                        else str(approval_path),
-                    )
-                )
+            )
 
         # 6. Write run artifacts (notice.md, reminder.ics, summary.json)
         now_utc = datetime.now(timezone.utc)
@@ -540,6 +525,8 @@ async def execute_pipeline(
                     "item_name": c.item_name,
                     "portal_url": c.portal_url,
                     "status": c.status,
+                    "confirmation_number": c.confirmation_number,
+                    "screenshot_path": c.screenshot_path,
                     "approval_file": c.approval_file,
                 }
                 for c in outcome.claims
@@ -567,6 +554,8 @@ async def execute_pipeline(
         )
         outcome.final_trace_hash = trace.last_hash
         raise
+    finally:
+        sandbox_server.stop()
 
 
 def run_once_sync(

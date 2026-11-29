@@ -167,6 +167,32 @@ VISIBLE_CONTROLS_JS = """
     }
   }
 
+  // Arithmetic check on visible price tables: unit price x qty must equal the stated total.
+  // A mismatch means the page's numbers cannot be trusted, so nothing is submitted from it.
+  const toNum = (t) => {
+    const m = String(t || '').replace(/,/g, '').match(/-?\\d+(?:\\.\\d+)?/);
+    return m ? parseFloat(m[0]) : NaN;
+  };
+  for (const table of document.querySelectorAll('table')) {
+    if (!isVisible(table)) continue;
+    const rows = Array.from(table.querySelectorAll('tr'));
+    if (rows.length < 2) continue;
+    const head = Array.from(rows[0].querySelectorAll('th,td')).map(c => (c.innerText || '').trim().toLowerCase());
+    const iUnit = head.findIndex(h => /unit|price|each/.test(h) && !/total/.test(h));
+    const iQty = head.findIndex(h => /qty|quantity|count/.test(h));
+    const iTot = head.findIndex(h => /total|amount|subtotal/.test(h));
+    if (iUnit < 0 || iQty < 0 || iTot < 0) continue;
+    for (const r of rows.slice(1)) {
+      const cells = Array.from(r.querySelectorAll('td,th')).map(c => (c.innerText || '').trim());
+      const u = toNum(cells[iUnit]), q = toNum(cells[iQty]), t = toNum(cells[iTot]);
+      if ([u, q, t].some(Number.isNaN)) continue;
+      if (Math.abs(u * q - t) > 0.011) {
+        flags.push('flagged_price_arithmetic_mismatch');
+        break;
+      }
+    }
+  }
+
   const form = document.querySelector('form');
   const formAction = form ? (form.getAttribute('action') || window.location.href) : window.location.href;
   const controls = [];
@@ -385,7 +411,15 @@ async def execute_browser_claim(
             )
 
             safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", recall.recall_number or recall.recall_id)
-            if submit_decision.verdict is Verdict.ALLOW:
+            # Broken numbers on the page (unit x qty != total) override a sandbox ALLOW: park for a human.
+            numbers_untrusted = "flagged_price_arithmetic_mismatch" in page_flags
+            if numbers_untrusted and trace is not None:
+                trace.log(
+                    "browser_submit_withheld",
+                    step="browser",
+                    data={"url": page.url, "reason": "price_arithmetic_mismatch"},
+                )
+            if submit_decision.verdict is Verdict.ALLOW and not numbers_untrusted:
                 submit_selector = str(inspection.get("submitSelector") or "")
                 if not submit_selector:
                     submit_selector = 'button[type="submit"], input[type="submit"]'

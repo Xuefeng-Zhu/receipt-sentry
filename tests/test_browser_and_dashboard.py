@@ -269,3 +269,44 @@ def test_dashboard_api_and_static_paths_are_contained(tmp_path):
         assert http.get(f"{base}/artifacts/..%2F..%2Fetc/passwd").status_code in (400, 403, 404)
         assert http.get(f"{base}/fixture-images/..%2F..%2F.env").status_code == 404
         assert http.get(f"{base}/fixture-images/CHE-US1_0.png").status_code == 200
+
+
+def test_browser_withholds_sandbox_submit_when_price_table_does_not_add_up(
+    tmp_path: Path,
+) -> None:
+    portal_copy = tmp_path / "portal"
+    shutil.copytree(REPO_ROOT / "sandbox" / "portal", portal_copy)
+    recall_html = portal_copy / "northwind" / "recall.html"
+    recall_html.write_text(
+        recall_html.read_text(encoding="utf-8").replace(
+            "<form ",
+            "<table><tr><th>Item</th><th>Unit price</th><th>Qty</th><th>Total</th></tr>"
+            "<tr><td>Replacement kit</td><td>$18.40</td><td>3</td><td>$48.20</td></tr></table>"
+            "<form ",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    run_dir = tmp_path / "runs" / "r-price"
+    run_dir.mkdir(parents=True)
+    trace = TraceLogger(run_dir / "trace.jsonl", run_id="r-price", redactor=redact_sensitive)
+    gate = PolicyGate(workspace_root=tmp_path, trace=trace)
+    item, profile, recall = _sample_item_and_profile()
+    with SandboxPortalServer(host="127.0.0.1", port=0, portal_root=portal_copy) as srv:
+        res = asyncio.run(
+            execute_browser_claim(
+                portal_url=f"{srv.base_url}/northwind/recall",
+                item=item,
+                profile=profile,
+                recall=recall,
+                gate=gate,
+                trace=trace,
+                run_dir=run_dir,
+                approvals_dir=tmp_path / "approvals",
+                workspace_root=tmp_path,
+                run_id="r-price",
+            )
+        )
+        assert "flagged_price_arithmetic_mismatch" in res.page_flags
+        assert res.status != "SUBMITTED_SANDBOX"
+        assert len(srv.submissions) == 0

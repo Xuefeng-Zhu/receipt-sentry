@@ -76,7 +76,7 @@ function renderTop() {
   const chain = o.chain || {};
   $("#foot-chain").textContent = chain.event_count ? `Audit chain ${chain.ok ? "verified" : "BROKEN"} · ${chain.event_count} events` : "Audit chain —";
   document.querySelector(".sidebar-foot .dot").className = "dot " + (chain.ok === false ? "bad" : "ok");
-  $("#foot-cost").textContent = `LLM spend $${Number(o.llm_cost_usd || 0).toFixed(4)} · ${o.llm_tokens || 0} tokens`;
+  $("#foot-cost").textContent = `Spend so far $${(Number(o.llm_cost_usd || 0) + Number(o.search_cost_usd || 0)).toFixed(5)} (LLM $${Number(o.llm_cost_usd || 0).toFixed(4)} · search $${Number(o.search_cost_usd || 0).toFixed(5)})`;
   const pr = (o.product_recalls || []).length; $("#nav-recalls").textContent = pr ? pr : "";
   const ap = (state.approvals && state.approvals.pending_count) ?? (o.stats && o.stats.awaiting_approval); $("#nav-approvals").textContent = ap ? ap : "";
   const kb = $("#kill-btn");

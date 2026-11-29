@@ -417,6 +417,18 @@ def _extract_llm_usage(events: list[dict[str, Any]]) -> tuple[int, float]:
     return tokens, cost
 
 
+def _extract_search_cost(events: list[dict[str, Any]]) -> float:
+    """Metered search spend so far (Treg), from treg_call trace events."""
+    spent = 0.0
+    for ev in events:
+        if ev.get("event_type") != "treg_call":
+            continue
+        d = ev.get("data") or {}
+        if isinstance(d.get("run_spent_usd"), (int, float)):
+            spent = max(spent, float(d["run_spent_usd"]))
+    return spent
+
+
 def _build_step_timeline(
     events: list[dict[str, Any]],
     summary: dict[str, Any] | None,
@@ -1106,6 +1118,7 @@ def build_overview_payload(settings: Settings) -> dict[str, Any]:
         "deadlines": _build_deadlines(display_summary),
         "llm_tokens": llm_tokens,
         "llm_cost_usd": llm_cost,
+        "search_cost_usd": _extract_search_cost(events),
         "policy_blocks": policy_blocks,
         "chain": {
             "ok": ver.ok,
@@ -1180,6 +1193,7 @@ def build_run_detail(settings: Settings, run_id: str) -> tuple[dict[str, Any] | 
         },
         "llm_tokens": llm_tokens,
         "llm_cost_usd": llm_cost,
+        "search_cost_usd": _extract_search_cost(events),
         "summary": summary,
         "artifacts": [
             {"name": name, "url": f"/artifacts/{urllib.parse.quote(rdir.name)}/{urllib.parse.quote(name)}"}

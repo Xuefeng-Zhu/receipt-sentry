@@ -24,7 +24,7 @@ from recall_sentry.extract import (
 from recall_sentry.coverage import CoverageReport, compute_coverage, is_trial_item, load_terms, read_visible_price
 from recall_sentry.ingest import ingest_bytes, ingest_file
 from recall_sentry.inventory import InventoryDB
-from recall_sentry.llm import KeenableSearchClient, LLMClient
+from recall_sentry.llm import FallbackSearchClient, KeenableSearchClient, LLMClient, TregSearchClient
 from recall_sentry.match import RecallMatch, match_inventory
 from recall_sentry.policy import PolicyGate, redact_sensitive
 from recall_sentry.recalls import RecallClient, RecallNotice
@@ -401,6 +401,7 @@ async def execute_pipeline(
         trace=trace,
         llm_base_url=settings.llm_base_url,
         keenable_enabled=bool(settings.keenable_api_key),
+        treg_enabled=bool(settings.treg_token),
     )
     llm_client = LLMClient(
         gate=gate,
@@ -409,11 +410,19 @@ async def execute_pipeline(
         api_key=settings.llm_api_key,
         model=settings.llm_model,
     )
-    search_client = KeenableSearchClient(
-        gate=gate,
-        fixtures_dir=settings.fixtures_dir,
-        mode=settings.mode,
-        api_key=settings.keenable_api_key,
+    search_client = FallbackSearchClient(
+        primary=KeenableSearchClient(
+            gate=gate,
+            fixtures_dir=settings.fixtures_dir,
+            mode=settings.mode,
+            api_key=settings.keenable_api_key,
+        ),
+        fallback=TregSearchClient(
+            gate=gate,
+            mode=settings.mode,
+            token=settings.treg_token,
+            run_budget_usd=settings.treg_run_budget_usd,
+        ),
     )
     use_sandbox_fx = (
         include_sandbox_demo if include_sandbox_demo is not None else (settings.mode == "mock")

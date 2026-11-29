@@ -362,6 +362,8 @@ class PolicyGate:
     llm_base_url: str = ""
     keenable_base_url: str = "https://api.keenable.ai"
     keenable_enabled: bool = False
+    treg_base_url: str = "https://treg.to"
+    treg_enabled: bool = False
     extra_secrets: list[str] = field(default_factory=list)
     extra_allowed_hosts: set[str] = field(default_factory=set)
     sandbox_hosts: set[str] = field(default_factory=lambda: set(SANDBOX_HOSTS))
@@ -375,6 +377,10 @@ class PolicyGate:
                 hosts.add(parsed.hostname.lower())
         if self.keenable_enabled and self.keenable_base_url:
             parsed = urllib.parse.urlparse(self.keenable_base_url)
+            if parsed.hostname:
+                hosts.add(parsed.hostname.lower())
+        if self.treg_enabled and self.treg_base_url:
+            parsed = urllib.parse.urlparse(self.treg_base_url)
             if parsed.hostname:
                 hosts.add(parsed.hostname.lower())
         return hosts

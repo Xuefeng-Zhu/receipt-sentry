@@ -149,9 +149,11 @@ python -m recall_sentry replay <run_dir>    # Print human-readable timeline of a
 
 ---
 
-## Sponsor Integration Note (Keenable)
+## Sponsor Integration Notes (Keenable, Treg)
 
 `KeenableSearchClient` in [`recall_sentry/llm.py`](recall_sentry/llm.py) provides a clean manufacturer recall-portal search interface (`KEENABLE_API_KEY`) used when a recall record lacks a direct claim URL, and, in live mode, to suggest the firm's own remedy pages when the record only links a cpsc.gov notice (logged as untrusted candidates for the approver; never opened by the agent). Every search query and returned snippet/URL passes through `PolicyGate` and `UntrustedContent` wrapping; in offline `mock` mode, `fixtures/keenable_mock.json` supplies deterministic results.
+
+`TregSearchClient` (same file) adds Treg's routed `treg.web.search` as a second search backend behind `FallbackSearchClient`: when Keenable is unset, errors, or returns nothing, the agent asks Treg instead (`TREG_TOKEN`). Treg is metered, so every call carries a $0.02 ceiling (`X-Treg-Route-Max-Cost`), the run stops searching once `RECALL_SENTRY_TREG_BUDGET_USD` (default $0.10) is spent, and each call's provider and charge (`X-Treg-Served-By`, `X-Treg-Cost-Micro`) go into the hash-chained trace as `treg_call`. Off in mock mode.
 
 ---
 

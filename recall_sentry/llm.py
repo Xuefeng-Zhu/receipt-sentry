@@ -336,3 +336,121 @@ class KeenableSearchClient:
                 )
             )
         return results
+
+
+def _treg_result_rows(data: Any) -> list[dict[str, Any]]:
+    """Find the list of search hits in a Treg routed answer ({output, raw, _treg})."""
+    candidates: list[Any] = []
+    if isinstance(data, dict):
+        out = data.get("output", data)
+        candidates.append(out)
+        if isinstance(out, dict):
+            for key in ("results", "items", "organic", "organic_results", "web", "data"):
+                candidates.append(out.get(key))
+    for cand in candidates:
+        if isinstance(cand, list) and any(isinstance(x, dict) for x in cand):
+            rows = []
+            for entry in cand:
+                if not isinstance(entry, dict):
+                    continue
+                rows.append({
+                    "title": entry.get("title") or entry.get("name") or "",
+                    "url": entry.get("url") or entry.get("link") or "",
+                    "snippet": entry.get("snippet") or entry.get("description") or entry.get("content") or "",
+                })
+            return rows
+    return []
+
+
+@dataclass
+class TregSearchClient:
+    """Web search through Treg's routed `treg.web.search` tool (https://treg.to).
+
+    Off unless mode=live and TREG_TOKEN is set. Every call goes through PolicyGate, carries a
+    per-call ceiling (X-Treg-Route-Max-Cost), counts against a per-run budget, and logs the
+    provider and the charged amount (X-Treg-Cost-Micro) to the trace.
+    """
+
+    gate: PolicyGate
+    mode: str = "mock"
+    token: str = ""
+    base_url: str = "https://treg.to"
+    max_cost_per_call_usd: float = 0.02
+    run_budget_usd: float = 0.10
+    timeout_seconds: float = 20.0
+    transport: httpx.BaseTransport | None = None
+    spent_micro: int = 0
+    calls: int = 0
+
+    @property
+    def live_enabled(self) -> bool:
+        return self.mode == "live" and bool(self.token.strip())
+
+    def search(self, query: str) -> list[SearchResult]:
+        if not self.live_enabled:
+            return []
+        budget_micro = int(self.run_budget_usd * 1_000_000)
+        ceiling_micro = int(self.max_cost_per_call_usd * 1_000_000)
+        trace = self.gate.trace
+        if self.spent_micro + ceiling_micro > budget_micro:
+            if trace is not None:
+                trace.log("treg_budget_exhausted", step="search",
+                          data={"spent_usd": self.spent_micro / 1e6, "budget_usd": self.run_budget_usd})
+            return []
+        endpoint = f"{self.base_url.rstrip('/')}/call/treg.web.search"
+        body = {"query": query, "limit": 5}
+        self.gate.check("web_search", endpoint, body)
+        headers = {
+            "X-Treg-Token": self.token,  # attached after PolicyGate inspection
+            "X-Treg-Route-Max-Cost": f"{self.max_cost_per_call_usd:.4f}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=self.timeout_seconds, transport=self.transport) as client:
+            resp = client.post(endpoint, json=body, headers=headers)
+            cost = int(resp.headers.get("X-Treg-Cost-Micro", "0") or 0)
+            self.spent_micro += cost
+            self.calls += 1
+            if trace is not None:
+                trace.log("treg_call", step="search", data={
+                    "tool": "treg.web.search", "query": query, "status": resp.status_code,
+                    "served_by": resp.headers.get("X-Treg-Served-By", ""),
+                    "cost_usd": cost / 1e6, "run_spent_usd": self.spent_micro / 1e6,
+                    "budget_usd": self.run_budget_usd,
+                })
+            resp.raise_for_status()
+            raw_bytes = resp.content
+        envelope = ingest_bytes(raw_bytes, source_path=endpoint, source_type="tool_output")
+        rows = _treg_result_rows(envelope.structured_data)
+        return KeenableSearchClient._wrap_results(rows, envelope)
+
+
+@dataclass
+class FallbackSearchClient:
+    """Keenable first; Treg when Keenable is off, errors, or finds nothing. Mock mode = Keenable fixture."""
+
+    primary: KeenableSearchClient
+    fallback: TregSearchClient
+
+    @property
+    def live_enabled(self) -> bool:
+        return self.primary.live_enabled or self.fallback.live_enabled
+
+    def search(self, query: str) -> list[SearchResult]:
+        trace = self.primary.gate.trace
+        if self.primary.live_enabled:
+            try:
+                hits = self.primary.search(query)
+                if hits or not self.fallback.live_enabled:
+                    return hits
+                reason = "no results"
+            except Exception as exc:
+                if not self.fallback.live_enabled:
+                    raise
+                reason = f"error: {str(exc)[:120]}"
+            if trace is not None:
+                trace.log("search_fallback", step="search",
+                          data={"from": "keenable", "to": "treg", "reason": reason, "query": query})
+            return self.fallback.search(query)
+        if self.fallback.live_enabled:
+            return self.fallback.search(query)
+        return self.primary.search(query)

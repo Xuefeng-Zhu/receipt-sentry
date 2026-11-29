@@ -42,6 +42,8 @@ class Settings:
     llm_api_key: str = ""
     llm_model: str = "gemini-2.5-flash"
     keenable_api_key: str = ""
+    treg_token: str = ""
+    treg_run_budget_usd: float = 0.10
     workspace_root: Path = field(default_factory=lambda: REPO_ROOT)
     household_dir: Path = field(default_factory=lambda: REPO_ROOT / "household")
     fixtures_dir: Path = field(default_factory=lambda: REPO_ROOT / "fixtures")
@@ -78,6 +80,8 @@ class Settings:
             llm_api_key=os.environ.get("LLM_API_KEY", "").strip(),
             llm_model=os.environ.get("LLM_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
             keenable_api_key=os.environ.get("KEENABLE_API_KEY", "").strip(),
+            treg_token=os.environ.get("TREG_TOKEN", "").strip(),
+            treg_run_budget_usd=float(os.environ.get("RECALL_SENTRY_TREG_BUDGET_USD", "0.10") or "0.10"),
             workspace_root=root,
             household_dir=_resolve_dir("RECALL_SENTRY_HOUSEHOLD_DIR", "household"),
             fixtures_dir=_resolve_dir("RECALL_SENTRY_FIXTURES_DIR", "fixtures"),

@@ -1206,6 +1206,7 @@ def build_guardrails_payload(settings: Settings) -> dict[str, Any]:
         workspace_root=settings.workspace_root,
         llm_base_url=settings.llm_base_url,
         keenable_enabled=bool(settings.keenable_api_key),
+        treg_enabled=bool(settings.treg_token),
     )
 
     latest = find_latest_trace_file(settings.runs_dir)

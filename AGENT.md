@@ -15,6 +15,7 @@ Every tool invocation passes through `PolicyGate.check(action, target, payload)`
 - `http_get`: Read-only recall queries to `www.saferproducts.gov` (CPSC) and `api.nhtsa.gov` (NHTSA), plus local loopback (`127.0.0.1`).
 - `llm_chat`: Optional OpenAI-compatible JSON completion call (disabled by default in `mock` mode; Gemini Flash via `https://generativelanguage.googleapis.com/v1beta/openai/` supported in `live` mode when `LLM_API_KEY` is set).
 - `web_search`: Optional Keenable search client (`recall_sentry/llm.py`) for locating manufacturer recall pages (`mock` mode uses `fixtures/keenable_mock.json`).
+- `treg_call`: Optional Treg routed web search (`treg.web.search` at `https://treg.to/call/`), the fallback when Keenable is unset, errors, or returns nothing. Live mode with `TREG_TOKEN` only; each call carries `X-Treg-Route-Max-Cost` ($0.02) and the run stops searching at `RECALL_SENTRY_TREG_BUDGET_USD` (default $0.10). Provider and charged cost are logged per call.
 - `coverage` (no network beyond loopback): computes return windows, warranty end dates, price-protection windows and free-trial renewals from receipts (`recall_sentry/coverage.py`, sample terms in `fixtures/coverage_terms.json`); reads a sandbox store's price page via `http_get` and files a price-adjustment request in the browser when the price dropped.
 - `browser_navigate`, `browser_fill`, `browser_click`, `browser_submit`: Headless Playwright Chromium actions in `recall_sentry/browser.py`, guarded both by `PolicyGate` and a Chromium `context.route("**/*")` network interceptor.
 

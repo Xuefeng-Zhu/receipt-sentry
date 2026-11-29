@@ -101,11 +101,13 @@ python -m recall_sentry replay <run_dir>    # Print human-readable timeline of a
 
 ### Example live run (real CPSC + NHTSA data, Nov 29 2026)
 
-[`traces/live-run/`](traces/live-run/) holds one unattended `run --once --mode live` over the six sample receipts:
+[`traces/live-run/`](traces/live-run/) holds one unattended `run --once` in live mode (`RECALL_SENTRY_MODE=live`) over the seven sample receipts (11 items):
 
 - 1 CONFIRMED product recall (CHE-US magnetic robot toys, CPSC-27096, exact ASIN match), parked for approval because cpsc.gov is not a sandbox. Keenable looked up candidate remedy pages for the approver; the agent did not open them.
-- 8 POSSIBLE matches routed to the review queue, not acted on. Two of them (a Contigo bottle and a Giro helmet) were LIKELY in an earlier live run; the matcher now downgrades a same-brand recall for a different product line, or one announced over a year before the purchase.
+- 8 POSSIBLE matches routed to the review queue, not acted on. The matcher downgrades a same-brand recall for a different product line, or one announced over a year before the purchase.
 - 9 NHTSA campaigns for the household's 2022 Honda Odyssey.
+- 1 price adjustment filed by the browser on the local Brightside Home sandbox store ($89.99 paid, $74.99 now, $15.00 refund computed by the store), plus return, warranty and trial-renewal deadlines in `notice.md` and `reminder.ics` (coverage terms are sample estimates).
+- 80 hash-chained trace events; `python -m recall_sentry verify traces/live-run` checks them.
 
 ## Architecture
 

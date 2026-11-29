@@ -1,7 +1,7 @@
-# Recall Sentry Safety Notice — `run-20261129T083115Z-2f8804`
+# Receipt Sentry Safety Notice — `run-20261129T194853Z-1c1803`
 
 **Household:** Rivera Family (Sandbox Demo Household)  
-**Inventory Checked:** 9 item(s), 1 vehicle(s)  
+**Inventory Checked:** 11 item(s), 1 vehicle(s)  
 **Actionable Product Recalls:** 1 | **Vehicle Recalls:** 9 | **Human Review Queue:** 8
 
 ## STOP USING IMMEDIATELY — Recalled Household Products
@@ -11,7 +11,7 @@
 - **Official Title:** CHE-US Recalls Magnetic Robot Toys Due to Risk of Serious Injury or Death from Magnet Ingestion; Violate Mandatory Standard for Toys
 - **Hazard:** The recalled magnetic stick figures violate the mandatory standard for toys because when pulled apart, the figures’ arms and legs liberate high-powered magnets posing an ingestion hazard to children. When high-powered magnets are swallowed, the ingested magnets can attract each other, or other metal objects, and become lodged in the digestive system. This can result in perforations, twisting, and/or blockage of the intestines, blood poisoning and death.
 - **Remedy & Next Steps:** Consumers should stop using the stick figures immediately, take them away from children and contact CHE-US for a full refund. Consumers will be asked to send a photo of the toys in the trash to CHE-USMagneticRobotToysRecall@outlook.com. Consumers should then dispose of the recalled product.
-- **Claim Status:** PARKED_FOR_APPROVAL (`https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys`) -> `approvals/run-20261129T083115Z-2f8804_27096.json`
+- **Claim Status:** PARKED_FOR_APPROVAL (`https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys`) -> `approvals/run-20261129T194853Z-1c1803_27096.json`
 - **Official Notice:** https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys
 
 ## Vehicle Safety Recalls (NHTSA)
@@ -56,3 +56,23 @@ The information in your report suggests that Honda (American Honda Motor Co.) ma
 - **[POSSIBLE] Kirkland Signature Fragrance-Free Baby Wipes 900ct** <-> `CPSC-13708`: Brand 'Kirkland Signature' appears in recall, but product type overlap is weak
 - **[POSSIBLE] Kirkland Signature Fragrance-Free Baby Wipes 900ct** <-> `CPSC-26068`: Brand 'Kirkland Signature' appears in recall, but product type overlap is weak
 - **[POSSIBLE] LEGO Classic Medium Creative Brick Box** <-> `CPSC-86069`: Brand 'LEGO' appears in recall, but product type overlap is weak
+
+## Money & Deadlines (returns, price protection, warranty, trials)
+
+_Terms are sample estimates from `fixtures/coverage_terms.json`; check the retailer or maker before relying on a date._
+
+- **SOON** Return by **2026-12-17** (18 days): Hatch Rest+ Baby Sound Machine and Night Light @ Target.com. Return window about 90 days from purchase (sample terms; check Target.com).
+- **SOON** Return by **2026-12-17** (18 days): OXO Tot Stick & Stay Silicone Divided Plate Set @ Target.com. Return window about 90 days from purchase (sample terms; check Target.com).
+- **SOON** Return by **2026-12-18** (19 days): Giro Scamp II Youth MIPS Bike Helmet @ Dick's Sporting Goods. Return window about 60 days from purchase (sample terms; check Dick's Sporting Goods).
+- **SOON** Return by **2026-12-20** (21 days): Brightside Lull Sound Machine SM-200 @ Brightside Home. Return window about 30 days from purchase (sample terms; check Brightside Home).
+- **SOON** Price protection until **2026-12-20** (21 days): Brightside Lull Sound Machine SM-200 @ Brightside Home. Price protection for 30 days: if the price drops, the store refunds the difference. Price dropped from $89.99 to $74.99: adjustment SUBMITTED_SANDBOX (CLM-BS-PA-2026-D5EA6113)
+- **SOON** Trial renews **2026-12-20** (21 days): Brightside+ Sleep Membership (30-day free trial; renews 2026-12-20, then 9.99 per month) @ Brightside Home. Trial turns into $9.99/month on 2026-12-20. Cancel before then if you don't want it.
+- Warranty until **2027-09-18** (293 days): Hatch Rest+ Baby Sound Machine and Night Light @ Target.com. Maker warranty about 12 months (sample terms; check Hatch). Keep this receipt.
+- Warranty until **2027-10-19** (324 days): Giro Scamp II Youth MIPS Bike Helmet @ Dick's Sporting Goods. Maker warranty about 12 months (sample terms; check Giro). Keep this receipt.
+- Return by **2027-11-04** (340 days): Hydro Flask Wide Mouth Kids Straw Bottle 12oz @ REI. Return window about 365 days from purchase (sample terms; check REI).
+- Warranty until **2027-11-20** (356 days): Brightside Lull Sound Machine SM-200 @ Brightside Home. Maker warranty about 12 months (sample terms; check Brightside). Keep this receipt.
+- Warranty until **2028-09-05** (646 days): Northwind Glide Compact Travel Stroller (Sage Green) @ Acme Kids Co. Maker warranty about 24 months (sample terms; check Northwind Strollers). Keep this receipt.
+- Return by: Kirkland Signature Fragrance-Free Baby Wipes 900ct @ Costco: satisfaction guarantee, most items have no fixed window (sample)
+- Return by: Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack @ Costco: satisfaction guarantee, most items have no fixed window (sample)
+- Warranty until: Hydro Flask Wide Mouth Kids Straw Bottle 12oz @ REI: lifetime warranty (sample)
+- **Price adjustment filed:** Brightside Lull Sound Machine SM-200: SUBMITTED_SANDBOX — Confirmation **`CLM-BS-PA-2026-D5EA6113`**

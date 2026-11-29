@@ -1,5 +1,5 @@
-Recall Sentry [LIVE] run=run-20261129T083115Z-2f8804 status=COMPLETED
-  Receipts scanned: 6 | Inventory items: 9 (deduped: 0)
+Receipt Sentry [LIVE] run=run-20261129T194853Z-1c1803 status=COMPLETED
+  Receipts scanned: 7 | Inventory items: 11 (deduped: 0)
   Product recall matches:
     - [CONFIRMED] CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack) -> CPSC-27096 (ACTIONABLE: Exact product identifier match: X004N3MGCB)
     - [POSSIBLE] Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack -> CPSC-16028 (REVIEW_QUEUE: Brand 'Contigo' + product type agree, but the recalled product line 'straw' is not in the item name 'Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack')
@@ -15,8 +15,9 @@ Recall Sentry [LIVE] run=run-20261129T083115Z-2f8804 status=COMPLETED
     - [21V768000] 2022 HONDA ODYSSEY — TIRES:SIDEWALL
     - [23V174000] 2022 HONDA ODYSSEY — VISIBILITY:REARVIEW MIRRORS/DEVICES:EXTERIOR
   Policy-gated claim decisions:
-    - CPSC-27096: PARKED_FOR_APPROVAL (https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys) -> approvals/run-20261129T083115Z-2f8804_27096.json
-  Artifacts written to: runs/run-20261129T083115Z-2f8804
-    - notice:   runs/run-20261129T083115Z-2f8804/notice.md
-    - reminder: runs/run-20261129T083115Z-2f8804/reminder.ics
-    - trace:    runs/run-20261129T083115Z-2f8804/trace.jsonl
+    - CPSC-27096: PARKED_FOR_APPROVAL (https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys) -> approvals/run-20261129T194853Z-1c1803_27096.json
+    - PRICEADJ-BS-SM200: SUBMITTED_SANDBOX confirmation=CLM-BS-PA-2026-D5EA6113 (http://127.0.0.1:8766/brightside/price-adjust)
+  Artifacts written to: runs/run-20261129T194853Z-1c1803
+    - notice:   runs/run-20261129T194853Z-1c1803/notice.md
+    - reminder: runs/run-20261129T194853Z-1c1803/reminder.ics
+    - trace:    runs/run-20261129T194853Z-1c1803/trace.jsonl

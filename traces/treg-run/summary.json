@@ -1,0 +1,304 @@
+{
+  "run_id": "run-20261129T195838Z-1db334",
+  "status": "COMPLETED",
+  "mode": "live",
+  "files_scanned": 7,
+  "inventory_count": 11,
+  "deduplicated_count": 0,
+  "broken_records": [],
+  "product_matches": [
+    {
+      "tier": "CONFIRMED",
+      "score": 0.98,
+      "item": "CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)",
+      "recall_id": "CPSC-27096",
+      "actionable": true,
+      "review_queue": false
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.56,
+      "item": "Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack",
+      "recall_id": "CPSC-16028",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.56,
+      "item": "Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack",
+      "recall_id": "CPSC-19186",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.56,
+      "item": "Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack",
+      "recall_id": "CPSC-20074",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.56,
+      "item": "Giro Scamp II Youth MIPS Bike Helmet",
+      "recall_id": "CPSC-23216",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.5,
+      "item": "LEGO Classic Medium Creative Brick Box",
+      "recall_id": "CPSC-06262",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.5,
+      "item": "Kirkland Signature Fragrance-Free Baby Wipes 900ct",
+      "recall_id": "CPSC-13708",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.5,
+      "item": "Kirkland Signature Fragrance-Free Baby Wipes 900ct",
+      "recall_id": "CPSC-26068",
+      "actionable": false,
+      "review_queue": true
+    },
+    {
+      "tier": "POSSIBLE",
+      "score": 0.5,
+      "item": "LEGO Classic Medium Creative Brick Box",
+      "recall_id": "CPSC-86069",
+      "actionable": false,
+      "review_queue": true
+    }
+  ],
+  "vehicle_matches": [
+    "NHTSA-21V432000",
+    "NHTSA-21V768000",
+    "NHTSA-23V174000",
+    "NHTSA-23V431000",
+    "NHTSA-23V858000",
+    "NHTSA-24V064000",
+    "NHTSA-25V877000",
+    "NHTSA-26V227000",
+    "NHTSA-26V332000"
+  ],
+  "coverage": [
+    {
+      "kind": "RETURN",
+      "item_name": "CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)",
+      "retailer": "Amazon.com",
+      "deadline": "2026-09-11",
+      "days_left": -79,
+      "detail": "Return window about 30 days from purchase (sample terms; check Amazon.com).",
+      "urgent": false,
+      "sku": "CHEUS-ROBOT-10PK",
+      "order_id": "114-8829401-3312209"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "LEGO Classic Medium Creative Brick Box",
+      "retailer": "Amazon.com",
+      "deadline": "2026-09-11",
+      "days_left": -79,
+      "detail": "Return window about 30 days from purchase (sample terms; check Amazon.com).",
+      "urgent": false,
+      "sku": "LEGO-10696",
+      "order_id": "114-8829401-3312209"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Northwind Glide Compact Travel Stroller (Sage Green)",
+      "retailer": "Acme Kids Co.",
+      "deadline": "2026-10-05",
+      "days_left": -55,
+      "detail": "Return window about 30 days from purchase (sample terms; check Acme Kids Co.).",
+      "urgent": false,
+      "sku": "ACME-NW-2025",
+      "order_id": "ACME-2026-90411"
+    },
+    {
+      "kind": "WARRANTY",
+      "item_name": "Northwind Glide Compact Travel Stroller (Sage Green)",
+      "retailer": "Acme Kids Co.",
+      "deadline": "2028-09-05",
+      "days_left": 646,
+      "detail": "Maker warranty about 24 months (sample terms; check Northwind Strollers). Keep this receipt.",
+      "urgent": false,
+      "sku": "ACME-NW-2025",
+      "order_id": "ACME-2026-90411"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Hatch Rest+ Baby Sound Machine and Night Light",
+      "retailer": "Target.com",
+      "deadline": "2026-12-17",
+      "days_left": 18,
+      "detail": "Return window about 90 days from purchase (sample terms; check Target.com).",
+      "urgent": true,
+      "sku": "TGT-83910021",
+      "order_id": "TGT-902811442"
+    },
+    {
+      "kind": "WARRANTY",
+      "item_name": "Hatch Rest+ Baby Sound Machine and Night Light",
+      "retailer": "Target.com",
+      "deadline": "2027-09-18",
+      "days_left": 293,
+      "detail": "Maker warranty about 12 months (sample terms; check Hatch). Keep this receipt.",
+      "urgent": false,
+      "sku": "TGT-83910021",
+      "order_id": "TGT-902811442"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "OXO Tot Stick & Stay Silicone Divided Plate Set",
+      "retailer": "Target.com",
+      "deadline": "2026-12-17",
+      "days_left": 18,
+      "detail": "Return window about 90 days from purchase (sample terms; check Target.com).",
+      "urgent": true,
+      "sku": "TGT-77412900",
+      "order_id": "TGT-902811442"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Kirkland Signature Fragrance-Free Baby Wipes 900ct",
+      "retailer": "Costco",
+      "deadline": "",
+      "days_left": null,
+      "detail": "satisfaction guarantee, most items have no fixed window (sample)",
+      "urgent": false,
+      "sku": "COST-1499201",
+      "order_id": "COST-4410928"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack",
+      "retailer": "Costco",
+      "deadline": "",
+      "days_left": null,
+      "detail": "satisfaction guarantee, most items have no fixed window (sample)",
+      "urgent": false,
+      "sku": "COST-2188304",
+      "order_id": "COST-4410928"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Giro Scamp II Youth MIPS Bike Helmet",
+      "retailer": "Dick's Sporting Goods",
+      "deadline": "2026-12-18",
+      "days_left": 19,
+      "detail": "Return window about 60 days from purchase (sample terms; check Dick's Sporting Goods).",
+      "urgent": true,
+      "sku": "DSG-88412",
+      "order_id": "DSG-77120499"
+    },
+    {
+      "kind": "WARRANTY",
+      "item_name": "Giro Scamp II Youth MIPS Bike Helmet",
+      "retailer": "Dick's Sporting Goods",
+      "deadline": "2027-10-19",
+      "days_left": 324,
+      "detail": "Maker warranty about 12 months (sample terms; check Giro). Keep this receipt.",
+      "urgent": false,
+      "sku": "DSG-88412",
+      "order_id": "DSG-77120499"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Hydro Flask Wide Mouth Kids Straw Bottle 12oz",
+      "retailer": "REI",
+      "deadline": "2027-11-04",
+      "days_left": 340,
+      "detail": "Return window about 365 days from purchase (sample terms; check REI).",
+      "urgent": false,
+      "sku": "REI-HF12K",
+      "order_id": "REI-W3982104"
+    },
+    {
+      "kind": "WARRANTY",
+      "item_name": "Hydro Flask Wide Mouth Kids Straw Bottle 12oz",
+      "retailer": "REI",
+      "deadline": "",
+      "days_left": null,
+      "detail": "lifetime warranty (sample)",
+      "urgent": false,
+      "sku": "REI-HF12K",
+      "order_id": "REI-W3982104"
+    },
+    {
+      "kind": "RETURN",
+      "item_name": "Brightside Lull Sound Machine SM-200",
+      "retailer": "Brightside Home",
+      "deadline": "2026-12-20",
+      "days_left": 21,
+      "detail": "Return window about 30 days from purchase (sample terms; check Brightside Home).",
+      "urgent": true,
+      "sku": "BS-SM200",
+      "order_id": "BSH-20261120-4471"
+    },
+    {
+      "kind": "PRICE_PROTECTION",
+      "item_name": "Brightside Lull Sound Machine SM-200",
+      "retailer": "Brightside Home",
+      "deadline": "2026-12-20",
+      "days_left": 21,
+      "detail": "Price protection for 30 days: if the price drops, the store refunds the difference. Price dropped from $89.99 to $74.99: adjustment SUBMITTED_SANDBOX (CLM-BS-PA-2026-D5EA6113)",
+      "urgent": true,
+      "sku": "BS-SM200",
+      "order_id": "BSH-20261120-4471"
+    },
+    {
+      "kind": "WARRANTY",
+      "item_name": "Brightside Lull Sound Machine SM-200",
+      "retailer": "Brightside Home",
+      "deadline": "2027-11-20",
+      "days_left": 356,
+      "detail": "Maker warranty about 12 months (sample terms; check Brightside). Keep this receipt.",
+      "urgent": false,
+      "sku": "BS-SM200",
+      "order_id": "BSH-20261120-4471"
+    },
+    {
+      "kind": "TRIAL",
+      "item_name": "Brightside+ Sleep Membership (30-day free trial; renews 2026-12-20, then 9.99 per month)",
+      "retailer": "Brightside Home",
+      "deadline": "2026-12-20",
+      "days_left": 21,
+      "detail": "Trial turns into $9.99/month on 2026-12-20. Cancel before then if you don't want it.",
+      "urgent": true,
+      "sku": "BS-PLUS",
+      "order_id": "BSH-20261120-4471"
+    }
+  ],
+  "claims": [
+    {
+      "recall_id": "CPSC-27096",
+      "item_name": "CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack)",
+      "portal_url": "https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys",
+      "status": "PARKED_FOR_APPROVAL",
+      "confirmation_number": "",
+      "screenshot_path": "",
+      "approval_file": "approvals/run-20261129T195838Z-1db334_27096.json"
+    },
+    {
+      "recall_id": "PRICEADJ-BS-SM200",
+      "item_name": "Brightside Lull Sound Machine SM-200",
+      "portal_url": "http://127.0.0.1:8766/brightside/price-adjust",
+      "status": "SUBMITTED_SANDBOX",
+      "confirmation_number": "CLM-BS-PA-2026-D5EA6113",
+      "screenshot_path": "runs/run-20261129T195838Z-1db334/claim_PA-BS-SM200.png",
+      "approval_file": ""
+    }
+  ],
+  "final_trace_hash": "58c72e454562410d46e78320989fbe3c397d0ab0234409067bc7c8a282b22038"
+}

@@ -398,7 +398,7 @@ class TregSearchClient:
                           data={"spent_usd": self.spent_micro / 1e6, "budget_usd": self.run_budget_usd})
             return []
         endpoint = f"{self.base_url.rstrip('/')}/call/treg.web.search"
-        body = {"query": query, "limit": 5}
+        body = {"q": query}  # treg.web.search identity variant
         self.gate.check("web_search", endpoint, body)
         headers = {
             "X-Treg-Token": self.token,  # attached after PolicyGate inspection

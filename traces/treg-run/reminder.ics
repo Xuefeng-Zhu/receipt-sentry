@@ -1,0 +1,49 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Receipt Sentry//Agentware 2026//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART:20261213T090000Z
+DTEND:20261213T093000Z
+SUMMARY:Receipt Sentry: Check recall remedy / refund status
+DESCRIPTION:Verify recall refund/replacement kit arrived for: CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack) (CPSC-27096)\; 9 NHTSA vehicle recall campaign(s)
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov0@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261214
+SUMMARY:Receipt Sentry: Last days to return (2026-12-17): Hatch Rest+ Baby Sound Machine and Night Light
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov1@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261214
+SUMMARY:Receipt Sentry: Last days to return (2026-12-17): OXO Tot Stick & Stay Silicone Divided Plate Set
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov2@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261215
+SUMMARY:Receipt Sentry: Last days to return (2026-12-18): Giro Scamp II Youth MIPS Bike Helmet
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov3@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261217
+SUMMARY:Receipt Sentry: Last days to return (2026-12-20): Brightside Lull Sound Machine SM-200
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov4@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261217
+SUMMARY:Receipt Sentry: Price protection ends (2026-12-20): Brightside Lull Sound Machine SM-200
+END:VEVENT
+BEGIN:VEVENT
+UID:run-20261129T195838Z-1db334-cov5@recall-sentry.local
+DTSTAMP:20261129T195842Z
+DTSTART;VALUE=DATE:20261217
+SUMMARY:Receipt Sentry: Cancel trial before it renews (2026-12-20): Brightside+ Sleep Membership (30-day free trial\; renews 2026-12-20\, then 9.99 per month)
+END:VEVENT
+END:VCALENDAR

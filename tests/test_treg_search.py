@@ -38,7 +38,7 @@ def test_treg_live_posts_routed_web_search_with_cost_ceiling(tmp_path: Path) -> 
     assert seen["url"] == "https://treg.to/call/treg.web.search"
     assert seen["token"] == "test-placeholder"
     assert float(seen["max_cost"]) > 0
-    assert seen["body"]["query"] == "acme stroller recall remedy"
+    assert seen["body"] == {"q": "acme stroller recall remedy"}
     assert [h.url for h in hits] == ["https://acme.example/recall"]
     assert hits[0].snippet == "free repair kit"
     assert client.spent_micro == 3000

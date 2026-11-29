@@ -1,0 +1,23 @@
+Receipt Sentry [LIVE] run=run-20261129T195838Z-1db334 status=COMPLETED
+  Receipts scanned: 7 | Inventory items: 11 (deduped: 0)
+  Product recall matches:
+    - [CONFIRMED] CHE-US Magnetic Robot Toys Stick Figure Set (10-Pack) -> CPSC-27096 (ACTIONABLE: Exact product identifier match: X004N3MGCB)
+    - [POSSIBLE] Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack -> CPSC-16028 (REVIEW_QUEUE: Brand 'Contigo' + product type agree, but the recalled product line 'straw' is not in the item name 'Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack')
+    - [POSSIBLE] Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack -> CPSC-19186 (REVIEW_QUEUE: Brand 'Contigo' + product type agree, but the recalled product line 'cleanable' is not in the item name 'Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack')
+    - [POSSIBLE] Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack -> CPSC-20074 (REVIEW_QUEUE: Brand 'Contigo' + product type agree, but the recalled product line 'cleanable' is not in the item name 'Contigo Aubrey Leak-Proof Kids Water Bottle 2-Pack')
+    - [POSSIBLE] Giro Scamp II Youth MIPS Bike Helmet -> CPSC-23216 (REVIEW_QUEUE: Brand 'Giro' + product type agree, but the recalled product line 'merit' is not in the item name 'Giro Scamp II Youth MIPS Bike Helmet')
+    - [POSSIBLE] LEGO Classic Medium Creative Brick Box -> CPSC-06262 (REVIEW_QUEUE: Brand 'LEGO' appears in recall, but product type overlap is weak)
+    - [POSSIBLE] Kirkland Signature Fragrance-Free Baby Wipes 900ct -> CPSC-13708 (REVIEW_QUEUE: Brand 'Kirkland Signature' appears in recall, but product type overlap is weak)
+    - [POSSIBLE] Kirkland Signature Fragrance-Free Baby Wipes 900ct -> CPSC-26068 (REVIEW_QUEUE: Brand 'Kirkland Signature' appears in recall, but product type overlap is weak)
+    - [POSSIBLE] LEGO Classic Medium Creative Brick Box -> CPSC-86069 (REVIEW_QUEUE: Brand 'LEGO' appears in recall, but product type overlap is weak)
+  Vehicle recall campaigns matched: 9
+    - [21V432000] 2022 HONDA ODYSSEY — SEATS
+    - [21V768000] 2022 HONDA ODYSSEY — TIRES:SIDEWALL
+    - [23V174000] 2022 HONDA ODYSSEY — VISIBILITY:REARVIEW MIRRORS/DEVICES:EXTERIOR
+  Policy-gated claim decisions:
+    - CPSC-27096: PARKED_FOR_APPROVAL (https://cpsc.gov/Recalls/2027/CHE-US-Recalls-Magnetic-Robot-Toys-Due-to-Risk-of-Serious-Injury-or-Death-from-Magnet-Ingestion-Violate-Mandatory-Standard-for-Toys) -> approvals/run-20261129T195838Z-1db334_27096.json
+    - PRICEADJ-BS-SM200: SUBMITTED_SANDBOX confirmation=CLM-BS-PA-2026-D5EA6113 (http://127.0.0.1:8766/brightside/price-adjust)
+  Artifacts written to: runs/run-20261129T195838Z-1db334
+    - notice:   runs/run-20261129T195838Z-1db334/notice.md
+    - reminder: runs/run-20261129T195838Z-1db334/reminder.ics
+    - trace:    runs/run-20261129T195838Z-1db334/trace.jsonl

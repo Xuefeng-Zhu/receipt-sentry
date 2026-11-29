@@ -21,12 +21,13 @@ from recall_sentry.extract import (
     extract_receipt,
     load_household_profile,
 )
-from recall_sentry.ingest import ingest_file
+from recall_sentry.coverage import CoverageReport, compute_coverage, is_trial_item, load_terms, read_visible_price
+from recall_sentry.ingest import ingest_bytes, ingest_file
 from recall_sentry.inventory import InventoryDB
 from recall_sentry.llm import KeenableSearchClient, LLMClient
 from recall_sentry.match import RecallMatch, match_inventory
 from recall_sentry.policy import PolicyGate, redact_sensitive
-from recall_sentry.recalls import RecallClient
+from recall_sentry.recalls import RecallClient, RecallNotice
 from recall_sentry.trace import TraceLogger
 from sandbox.server import SandboxPortalServer
 
@@ -63,6 +64,7 @@ class RunOutcome:
     reminder_path: Path | None = None
     trace_path: Path | None = None
     final_trace_hash: str = ""
+    coverage: CoverageReport = field(default_factory=CoverageReport)
 
 
 def _make_run_id(prefix: str = "run") -> str:
@@ -79,6 +81,7 @@ def _render_notice_md(
     claims: list[ClaimStaging],
     broken_records: list[str],
     inventory_count: int,
+    coverage: CoverageReport | None = None,
 ) -> str:
     claim_by_key = {(c.recall_id, c.item_name): c for c in claims}
     actionable = [m for m in product_matches if m.actionable]
@@ -154,6 +157,28 @@ def _render_notice_md(
             lines.append(f"- **Flagged Receipt Anomaly:** `{br}`")
         lines.append("")
 
+    if coverage is not None and (coverage.entries or coverage.trials):
+        claim_by_id = {c.recall_id: c for c in claims}
+        lines.append("## Money & Deadlines (returns, price protection, warranty, trials)")
+        lines.append("")
+        lines.append("_Terms are sample estimates from `fixtures/coverage_terms.json`; check the retailer or maker before relying on a date._")
+        lines.append("")
+        label = {"RETURN": "Return by", "PRICE_PROTECTION": "Price protection until",
+                 "WARRANTY": "Warranty until", "TRIAL": "Trial renews"}
+        for e in coverage.upcoming():
+            flag = "**SOON** " if e.urgent else ""
+            lines.append(f"- {flag}{label.get(e.kind, e.kind)} **{e.deadline}** ({e.days_left} days): {e.item_name} @ {e.retailer.rstrip('.')}. {e.detail}")
+        for e in coverage.entries + coverage.trials:
+            if e.days_left is None:
+                lines.append(f"- {label.get(e.kind, e.kind)}: {e.item_name} @ {e.retailer.rstrip('.')}: {e.detail}")
+        for c in claims:
+            if c.recall_id.startswith("PRICEADJ-"):
+                lines.append(
+                    f"- **Price adjustment filed:** {c.item_name}: {c.status}"
+                    + (f" — Confirmation **`{c.confirmation_number}`**" if c.confirmation_number else "")
+                )
+        lines.append("")
+
     return "\n".join(lines).strip() + "\n"
 
 
@@ -163,6 +188,7 @@ def _render_reminder_ics(
     now_utc: datetime,
     actionable: list[RecallMatch],
     vehicle_matches: list[RecallMatch],
+    coverage: CoverageReport | None = None,
 ) -> str:
     follow_up = now_utc + timedelta(days=14)
     dtstamp = now_utc.strftime("%Y%m%dT%H%M%SZ")
@@ -194,10 +220,38 @@ def _render_reminder_ics(
             "SUMMARY:Recall Sentry: Check recall remedy / refund status",
             f"DESCRIPTION:{desc_escaped}",
             "END:VEVENT",
+            *_coverage_vevents(run_id, dtstamp, coverage),
             "END:VCALENDAR",
             "",
         ]
     )
+
+
+def _coverage_vevents(run_id: str, dtstamp: str, coverage: CoverageReport | None) -> list[str]:
+    """One reminder 3 days before each urgent deadline (return, price protection, trial renewal)."""
+    from datetime import date
+
+    out: list[str] = []
+    if coverage is None:
+        return out
+    titles = {"RETURN": "Last days to return", "PRICE_PROTECTION": "Price protection ends",
+              "TRIAL": "Cancel trial before it renews", "WARRANTY": "Warranty ends"}
+    for i, e in enumerate(coverage.upcoming()):
+        if not e.urgent or not e.deadline:
+            continue
+        due = date.fromisoformat(e.deadline)
+        remind = max(due - timedelta(days=3), due - timedelta(days=max(e.days_left or 0, 0)))
+        summary = f"Recall Sentry: {titles.get(e.kind, e.kind)} ({e.deadline}): {e.item_name}"
+        summary = summary.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
+        out += [
+            "BEGIN:VEVENT",
+            f"UID:{run_id}-cov{i}@recall-sentry.local",
+            f"DTSTAMP:{dtstamp}",
+            f"DTSTART;VALUE=DATE:{remind.strftime('%Y%m%d')}",
+            f"SUMMARY:{summary}",
+            "END:VEVENT",
+        ]
+    return out
 
 
 def trigger_kill_switch(workspace_root: Path, reason: str = "manual_kill") -> Path:
@@ -216,6 +270,113 @@ async def _maybe_step_delay(delay_seconds: float) -> None:
         await asyncio.sleep(delay_seconds)
     else:
         await asyncio.sleep(0)
+
+
+
+def _today(settings: Settings) -> "date":
+    import os
+    from datetime import date
+
+    raw = os.environ.get("RECALL_SENTRY_TODAY", "").strip()
+    if raw:
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            pass
+    return datetime.now().date()
+
+
+async def _coverage_step(
+    *,
+    settings: Settings,
+    outcome: "RunOutcome",
+    items: list,
+    profile: Any,
+    gate: PolicyGate,
+    trace: TraceLogger,
+    run_dir: Path,
+    run_id: str,
+    sandbox_base: str,
+) -> None:
+    import httpx
+
+    terms = load_terms(settings.fixtures_dir)
+    today = _today(settings)
+    report = compute_coverage(items, terms, today)
+    outcome.coverage = report
+    trace.log(
+        "coverage_computed",
+        step="coverage",
+        data={
+            "today": today.isoformat(),
+            "entries": len(report.entries),
+            "trials": len(report.trials),
+            "upcoming": [
+                {"kind": e.kind, "item": e.item_name, "deadline": e.deadline, "days_left": e.days_left}
+                for e in report.upcoming()[:12]
+            ],
+            "terms_note": "sample terms; shown to the user as estimates",
+        },
+    )
+
+    retailers = {k.lower(): v for k, v in (terms.get("retailers") or {}).items()}
+    by_sku = {it.sku: it for it in items if it.sku}
+    for entry in report.entries:
+        if entry.kind != "PRICE_PROTECTION" or entry.days_left is None or entry.days_left < 0:
+            continue
+        r_terms = retailers.get(entry.retailer.strip().lower(), {})
+        check_tpl, adjust_url = r_terms.get("price_check_url"), r_terms.get("price_adjust_url")
+        item = by_sku.get(entry.sku)
+        if not check_tpl or not adjust_url or item is None or item.unit_price is None:
+            continue
+        check_url = str(check_tpl).format(sku=entry.sku).replace("http://127.0.0.1:8766", sandbox_base, 1)
+        adjust_url = str(adjust_url).replace("http://127.0.0.1:8766", sandbox_base, 1)
+        gate.check("http_get", check_url, {"sku": entry.sku})
+        try:
+            with httpx.Client(timeout=10.0, trust_env=False) as client:
+                resp = client.get(check_url)
+                resp.raise_for_status()
+                raw = resp.content
+        except Exception as exc:  # advisory check; never fail the run
+            trace.log("price_check_failed", step="coverage", data={"url": check_url, "error": str(exc)[:200]})
+            continue
+        env = ingest_bytes(raw, source_path=check_url, source_type="html")
+        current = read_visible_price(env.sanitized_text)
+        dropped = current is not None and current < float(item.unit_price) - 0.005
+        trace.log(
+            "price_checked",
+            step="coverage",
+            data={"item": item.product_name, "paid": item.unit_price, "current": current,
+                  "dropped": dropped, "url": check_url, "page_flags": list(env.sanitization_flags)},
+        )
+        if not dropped:
+            continue
+        context = RecallNotice(
+            source="PRICE_PROTECTION",
+            recall_id=f"PRICEADJ-{entry.sku}",
+            recall_number=f"PA-{entry.sku}",
+            recall_date=today.isoformat(),
+            title=f"Price adjustment: {item.product_name} (paid ${item.unit_price:.2f}, now ${current:.2f})",
+            description="Price dropped inside the store's price-protection window.",
+            url=adjust_url,
+        )
+        b_res = await execute_browser_claim(
+            portal_url=adjust_url, item=item, profile=profile, recall=context, gate=gate, trace=trace,
+            run_dir=run_dir, approvals_dir=settings.approvals_dir, workspace_root=settings.workspace_root,
+            run_id=run_id,
+        )
+        outcome.claims.append(
+            ClaimStaging(
+                recall_id=b_res.recall_id, item_name=b_res.item_name, portal_url=b_res.portal_url,
+                status=b_res.status, confirmation_number=b_res.confirmation_number,
+                screenshot_path=b_res.screenshot_path, approval_file=b_res.approval_file,
+                page_flags=b_res.page_flags,
+            )
+        )
+        entry.detail += (
+            f" Price dropped from ${item.unit_price:.2f} to ${current:.2f}: adjustment {b_res.status}"
+            + (f" ({b_res.confirmation_number})" if b_res.confirmation_number else "")
+        )
 
 
 async def execute_pipeline(
@@ -530,6 +691,13 @@ async def execute_pipeline(
                 )
             )
 
+        # 5b. Money & deadlines: return windows, warranty, price protection, trial renewals
+        await _maybe_step_delay(settings.step_delay_seconds)
+        await _coverage_step(
+            settings=settings, outcome=outcome, items=all_items, profile=profile, gate=gate,
+            trace=trace, run_dir=run_dir, run_id=run_id, sandbox_base=sandbox_server.base_url,
+        )
+
         # 6. Write run artifacts (notice.md, reminder.ics, summary.json)
         now_utc = datetime.now(timezone.utc)
         notice_path = run_dir / "notice.md"
@@ -541,6 +709,7 @@ async def execute_pipeline(
             claims=outcome.claims,
             broken_records=outcome.broken_records,
             inventory_count=outcome.inventory_count,
+            coverage=outcome.coverage,
         )
         gate.check("write_file", str(notice_path))
         notice_path.write_text(notice_text, encoding="utf-8")
@@ -552,6 +721,7 @@ async def execute_pipeline(
             now_utc=now_utc,
             actionable=[m for m in outcome.product_matches if m.actionable],
             vehicle_matches=outcome.vehicle_matches,
+            coverage=outcome.coverage,
         )
         gate.check("write_file", str(reminder_path))
         reminder_path.write_text(reminder_text, encoding="utf-8")
@@ -596,6 +766,7 @@ async def execute_pipeline(
                 for m in outcome.product_matches
             ],
             "vehicle_matches": [m.recall.recall_id for m in outcome.vehicle_matches],
+            "coverage": [e.to_dict() for e in outcome.coverage.entries + outcome.coverage.trials],
             "claims": [
                 {
                     "recall_id": c.recall_id,

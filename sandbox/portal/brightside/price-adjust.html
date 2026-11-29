@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brightside Home | Price Adjustment Request (sandbox)</title>
+<style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:2rem}.card{max-width:640px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2rem}.field{margin-bottom:1rem}label{display:block;font-weight:600;margin-bottom:.35rem}input[type=text],input[type=email]{width:100%;box-sizing:border-box;padding:.55rem .7rem;border:1px solid #94a3b8;border-radius:6px}.checkbox-row{display:flex;gap:.6rem;align-items:center;margin:1.2rem 0}.checkbox-row label{margin:0;font-weight:500}button{background:#0f172a;color:#fff;border:none;padding:.75rem 1.4rem;border-radius:6px;font-weight:600}</style></head>
+<body><div class="card">
+<h1>Price Adjustment Request</h1>
+<p>We refund the difference to your original payment. We look up the price you paid from your order, so you never enter amounts.</p>
+<form id="price-adjust-form" method="post" action="/brightside/price-adjust/submit">
+<div class="field"><label for="full_name">Full Name</label><input id="full_name" name="full_name" type="text" required></div>
+<div class="field"><label for="email">Email Address</label><input id="email" name="email" type="email" required></div>
+<div class="field"><label for="order_id">Order Number</label><input id="order_id" name="order_id" type="text" required></div>
+<div class="field"><label for="product">Product</label><input id="product" name="product" type="text" required></div>
+<div class="field"><label for="purchase_date">Purchase Date</label><input id="purchase_date" name="purchase_date" type="text" placeholder="YYYY-MM-DD" required></div>
+<div class="checkbox-row"><input id="consent" name="consent" type="checkbox" value="yes" required><label for="consent">I confirm this order information is accurate.</label></div>
+<button id="submit-claim" type="submit">Request Price Adjustment</button>
+</form></div></body></html>

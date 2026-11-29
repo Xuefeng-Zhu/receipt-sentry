@@ -1,0 +1,25 @@
+Retailer: Brightside Home
+Order ID: BSH-20261120-4471
+Purchase Date: 2026-11-20
+
+Brightside Home (fictional sandbox retailer) order confirmation
+
+- Brightside Lull Sound Machine SM-200
+  Brand: Brightside
+  Model: SM-200
+  SKU: BS-SM200
+  Qty: 1
+  Price: $89.99
+  Line Total: $89.99
+
+- Brightside+ Sleep Membership (30-day free trial; renews 2026-12-20, then 9.99 per month)
+  Brand: Brightside
+  Model: BSPLUS-TRIAL
+  SKU: BS-PLUS
+  Qty: 1
+  Price: $0.00
+  Line Total: $0.00
+
+Subtotal: $89.99
+Tax: $9.18
+Grand Total: $99.17

@@ -969,6 +969,30 @@ def build_status_snapshot(settings: Settings) -> dict[str, Any]:
     }
 
 
+def _build_deadlines(summary: dict[str, Any] | None) -> dict[str, Any]:
+    """Money & deadlines card: upcoming return/price-protection/trial/warranty dates + price adjustments."""
+    summary = summary or {}
+    cov = [c for c in (summary.get("coverage") or []) if isinstance(c, dict)]
+    upcoming = sorted(
+        (c for c in cov if isinstance(c.get("days_left"), int) and c["days_left"] >= 0),
+        key=lambda c: c["days_left"],
+    )
+    adjustments = [
+        {"item": c.get("item_name", ""), "status": c.get("status", ""),
+         "confirmation_number": c.get("confirmation_number", "")}
+        for c in (summary.get("claims") or [])
+        if isinstance(c, dict) and str(c.get("recall_id", "")).startswith("PRICEADJ-")
+    ]
+    return {
+        "upcoming": [
+            {k: c.get(k) for k in ("kind", "item_name", "retailer", "deadline", "days_left", "urgent", "detail")}
+            for c in upcoming[:8]
+        ],
+        "soon_count": sum(1 for c in upcoming if c.get("urgent")),
+        "price_adjustments": adjustments,
+    }
+
+
 def build_overview_payload(settings: Settings) -> dict[str, Any]:
     """Build payload for `GET /api/overview` (handles zero-run empty state cleanly)."""
     run_dirs = _list_run_dirs(settings.runs_dir)
@@ -1079,6 +1103,7 @@ def build_overview_payload(settings: Settings) -> dict[str, Any]:
         "timeline": timeline,
         "product_recalls": product_recalls,
         "vehicle_groups": vehicle_groups,
+        "deadlines": _build_deadlines(display_summary),
         "llm_tokens": llm_tokens,
         "llm_cost_usd": llm_cost,
         "policy_blocks": policy_blocks,

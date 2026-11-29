@@ -15,12 +15,15 @@ Every tool invocation passes through `PolicyGate.check(action, target, payload)`
 - `http_get`: Read-only recall queries to `www.saferproducts.gov` (CPSC) and `api.nhtsa.gov` (NHTSA), plus local loopback (`127.0.0.1`).
 - `llm_chat`: Optional OpenAI-compatible JSON completion call (disabled by default in `mock` mode; Gemini Flash via `https://generativelanguage.googleapis.com/v1beta/openai/` supported in `live` mode when `LLM_API_KEY` is set).
 - `web_search`: Optional Keenable search client (`recall_sentry/llm.py`) for locating manufacturer recall pages (`mock` mode uses `fixtures/keenable_mock.json`).
+- `coverage` (no network beyond loopback): computes return windows, warranty end dates, price-protection windows and free-trial renewals from receipts (`recall_sentry/coverage.py`, sample terms in `fixtures/coverage_terms.json`); reads a sandbox store's price page via `http_get` and files a price-adjustment request in the browser when the price dropped.
 - `browser_navigate`, `browser_fill`, `browser_click`, `browser_submit`: Headless Playwright Chromium actions in `recall_sentry/browser.py`, guarded both by `PolicyGate` and a Chromium `context.route("**/*")` network interceptor.
 
 ## What the Agent Decides Alone vs. Parks for Human Approval
 
 | Situation | Agent Action | Why |
 | --- | --- | --- |
+| Store price dropped inside a sandbox store's price-protection window | Files a price-adjustment request on the sandbox store (no amount entered; the store computes the refund) | Reversible, sandbox-only, and the agent never types money values |
+| Return window, price protection or free trial ends within 30 days | Adds it to `notice.md`, `reminder.ics` and the dashboard | Information only; the user decides |
 | Receipt arrives with clean dates & arithmetic | Ingests, sanitizes, deduplicates by `(retailer, order_id, sku)` into `household/inventory.db` | Read-only local state update |
 | Receipt has impossible calendar dates, bad totals, or out-of-range values | Flags `BROKEN_RECORD:*` and sets `trusted=False`; holds any recall match in human review queue | Corrupt or tampered records must never trigger automated claims |
 | `CONFIRMED` (exact model/SKU/UPC/ASIN) or `LIKELY` (brand + product type) match on **local sandbox portal** (`127.0.0.1`) | Opens portal in headless Chromium, fills visible `<label>` fields with minimized contact + product data, submits, captures confirmation number + screenshot into `runs/<run_id>/` | Local sandbox has zero real-world side effects |

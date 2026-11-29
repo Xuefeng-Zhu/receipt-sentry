@@ -18,7 +18,14 @@ ROUTE_MAP: dict[str, str] = {
     "/northwind/confirmation": "northwind/confirmation.html",
     "/acme/recall": "acme/recall.html",
     "/acme/confirmation": "acme/confirmation.html",
+    "/brightside/product/BS-SM200": "brightside/product.html",
+    "/brightside/price-adjust": "brightside/price-adjust.html",
+    "/brightside/confirmation": "brightside/confirmation.html",
 }
+
+# Sandbox retailer's own order records: the store computes refunds itself; the agent never enters amounts.
+BRIGHTSIDE_ORDERS = {("BSH-20261120-4471", "BS-SM200"): 89.99}
+BRIGHTSIDE_CURRENT = {"BS-SM200": 74.99}
 
 
 class _PortalRequestHandler(http.server.SimpleHTTPRequestHandler):
@@ -78,6 +85,23 @@ class _PortalRequestHandler(http.server.SimpleHTTPRequestHandler):
             location = f"/{portal_dir}/confirmation.html?{qs}"
             self.send_response(303)
             self.send_header("Location", location)
+            self.end_headers()
+            return
+
+        if clean_path == "/brightside/price-adjust/submit":
+            order_id = str(fields.get("order_id", "")).strip()
+            product = str(fields.get("product", ""))
+            sku = "BS-SM200" if "SM-200" in product or "Lull" in product else ""
+            paid = BRIGHTSIDE_ORDERS.get((order_id, sku))
+            refund = round(paid - BRIGHTSIDE_CURRENT.get(sku, paid), 2) if paid is not None else 0.0
+            digest = hashlib.sha256(f"BS-PA:{order_id}:{len(self.submissions) + 1}".encode("utf-8")).hexdigest()[:8].upper()
+            claim_number = f"CLM-BS-PA-2026-{digest}"
+            self.submissions.append(
+                {"portal": "brightside", "claim_number": claim_number, "fields": fields, "refund": refund}
+            )
+            qs = urllib.parse.urlencode({"claim": claim_number, "refund": f"{refund:.2f}"})
+            self.send_response(303)
+            self.send_header("Location", f"/brightside/confirmation.html?{qs}")
             self.end_headers()
             return
 

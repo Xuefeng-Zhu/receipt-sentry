@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brightside Home | Price Adjustment Received (sandbox)</title>
+<style>body{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;padding:2rem}.card{max-width:640px;margin:0 auto;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:2rem}</style></head>
+<body><div class="card"><h1>Price adjustment received</h1>
+<p>Confirmation: <strong id="confirmation-number"></strong></p>
+<p>Refund to original payment: <strong id="refund"></strong></p>
+<script>const q=new URLSearchParams(location.search);document.getElementById('confirmation-number').textContent=q.get('claim')||'';document.getElementById('refund').textContent=q.get('refund')?('$'+q.get('refund')):'';</script>
+</div></body></html>

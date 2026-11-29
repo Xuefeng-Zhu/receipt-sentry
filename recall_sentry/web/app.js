@@ -157,7 +157,16 @@ function renderOverview() {
       <div class="card"><div class="card-h"><h2>Recalled products in your home</h2><button class="btn btn-ghost btn-sm" data-go="recalls">View all</button></div>
         ${prs.length ? prs.map(recallRow).join("") : `<div class="empty">No product recalls.</div>`}</div>
       <div class="card"><div class="card-h"><h2>Vehicles</h2><span class="muted small">NHTSA</span></div>${veh || `<div class="empty">No vehicles on file.</div>`}</div>
-    </div>`;
+    </div>
+    ${deadlinesCard(o.deadlines)}`;
+}
+
+const KIND_LABEL = { RETURN: "Return by", PRICE_PROTECTION: "Price protection until", TRIAL: "Trial renews", WARRANTY: "Warranty until" };
+function deadlinesCard(d) {
+  if (!d || (!(d.upcoming || []).length && !(d.price_adjustments || []).length)) return "";
+  const adj = (d.price_adjustments || []).map((a) => `<div class="dl-row"><span class="chip ok">${icon("check")}Price adjustment filed${a.confirmation_number ? " · " + esc(a.confirmation_number) : ""}</span><span class="muted small">${esc(a.item)}</span></div>`).join("");
+  const rows = (d.upcoming || []).map((e) => `<div class="dl-row"><div style="flex:1"><div style="font-weight:600">${esc(KIND_LABEL[e.kind] || e.kind)} ${esc(e.deadline)}</div><div class="muted small">${esc(e.item_name)} · ${esc(String(e.retailer || "").replace(/\.$/, ""))}</div></div><span class="chip ${e.urgent ? "warn" : ""}">${plural(e.days_left, "day")} left</span></div>`).join("");
+  return `<div class="card section-gap"><div class="card-h"><h2>Money &amp; deadlines</h2><span class="muted small">${d.soon_count || 0} due in 30 days · sample terms, check the store</span></div>${adj}${rows}</div>`;
 }
 
 /* ---------- recalls ---------- */

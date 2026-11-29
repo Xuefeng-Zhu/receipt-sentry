@@ -2,7 +2,7 @@
 
 **Track:** Browser Agent (Agentware 2026)
 
-**One-line pitch:** An unattended household safety agent that watches your receipts, checks owned products and vehicles against live U.S. CPSC and NHTSA recalls, files remedy claims on local sandbox portals in a headless browser, leaves stop-using-it notices + 14-day follow-up reminders, and parks any external submission for human approval.
+**One-line pitch:** An unattended household safety agent that watches your receipts, checks owned products and vehicles against live U.S. CPSC and NHTSA recalls, files remedy claims on local sandbox portals in a headless browser, leaves stop-using-it notices + 14-day follow-up reminders, tracks return windows, warranty dates, price protection and free-trial renewals from the same receipts (filing price-adjustment requests on a sandbox store), and parks any external submission for human approval.
 
 ---
 
@@ -38,6 +38,15 @@ What `demo` does end-to-end:
 | ![Audit](docs/screenshots/audit.png) | ![Guardrails](docs/screenshots/guardrails.png) |
 
 The **Stop agent** button in the top bar is the kill switch: it writes `STOP`, and the running pipeline cancels every pending HTTP and browser call immediately.
+
+## Money & Deadlines (returns, warranty, price protection, trials)
+
+The same receipts also drive a deterministic coverage step (`recall_sentry/coverage.py`):
+
+- **Return windows** and **warranty end dates** from a terms table (`fixtures/coverage_terms.json`). The values are **sample terms**; the notice and dashboard say so and tell the user to check the store or maker.
+- **Price protection:** for a retailer with a price-protection window, the agent reads the current price from the store page (untrusted HTML, gated), and if it dropped it files a price-adjustment request in its headless browser. The form never takes an amount: the store computes the refund from its own order record, and the browser still refuses price/amount fields. In the demo this is the fictional **Brightside Home** sandbox store (`/brightside/...` on 127.0.0.1:8766).
+- **Free trials / subscriptions:** receipt lines like "free trial; renews 2026-12-20, then 9.99 per month" become a "cancel before" deadline.
+- Deadlines due within 30 days get a reminder event in `reminder.ics`, a section in `notice.md`, and a **Money & deadlines** card on the dashboard. Set `RECALL_SENTRY_TODAY=YYYY-MM-DD` to replay the demo on a fixed date.
 
 ## Live Dashboard, Slow Demo & Emergency Kill Switch
 

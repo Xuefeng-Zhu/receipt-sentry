@@ -42,8 +42,8 @@ def test_end_to_end_demo_pipeline_and_cli_verify_replay(
     )
 
     assert outcome.status == "COMPLETED"
-    assert outcome.files_scanned == 6
-    assert outcome.inventory_count == 9
+    assert outcome.files_scanned == 7
+    assert outcome.inventory_count == 11
     assert outcome.broken_records == []
 
     actionable_ids = {m.recall.recall_id for m in outcome.product_matches if m.actionable}
@@ -58,6 +58,13 @@ def test_end_to_end_demo_pipeline_and_cli_verify_replay(
     assert (settings.workspace_root / sb_claim.screenshot_path).is_file()
     assert by_recall_claim["CPSC-27096"].status == "PARKED_FOR_APPROVAL"
     assert (settings.workspace_root / by_recall_claim["CPSC-27096"].approval_file).is_file()
+
+    # Price protection: the sandbox store's price dropped, so a price adjustment was filed on the sandbox
+    pa = by_recall_claim["PRICEADJ-BS-SM200"]
+    assert pa.status == "SUBMITTED_SANDBOX"
+    assert pa.confirmation_number.startswith("CLM-BS-PA-2026-")
+    kinds = {e.kind for e in outcome.coverage.entries + outcome.coverage.trials}
+    assert {"RETURN", "WARRANTY", "PRICE_PROTECTION", "TRIAL"} <= kinds
 
     assert outcome.notice_path is not None and outcome.notice_path.is_file()
     notice_txt = outcome.notice_path.read_text(encoding="utf-8")
@@ -129,7 +136,7 @@ def test_repeated_demo_resets_inventory_and_run_matches_whole_inventory(
         )
     )
     for d in (demo1, demo2):
-        assert d.inventory_count == 9
+        assert d.inventory_count == 11
         assert d.deduplicated_count == 0
         assert {m.recall.recall_id for m in d.product_matches if m.actionable} == {
             "CPSC-27096",
@@ -137,7 +144,7 @@ def test_repeated_demo_resets_inventory_and_run_matches_whole_inventory(
         }
 
     # 2. Subsequent incremental `run` with a new non-recalled receipt STILL matches existing inventory
-    extra_receipt = settings.household_dir / "inbox" / "07_extra_cup.txt"
+    extra_receipt = settings.household_dir / "inbox" / "08_extra_cup.txt"
     extra_receipt.write_text(
         "Retailer: Target\nOrder ID: TGT-EXTRA-7\nPurchase Date: 2026-11-10\n"
         "- Munchkin Miracle 360 Cup\n  Brand: Munchkin\n  SKU: MNK-360\n  Qty: 1\n  Price: $7.99\n"
@@ -146,7 +153,7 @@ def test_repeated_demo_resets_inventory_and_run_matches_whole_inventory(
     )
     inc_run = asyncio.run(execute_pipeline(settings, run_prefix="run"))
     assert inc_run.items_extracted == 1
-    assert inc_run.inventory_count == 10
+    assert inc_run.inventory_count == 12
     assert {m.recall.recall_id for m in inc_run.product_matches if m.actionable} == {
         "CPSC-27096",
         "CPSC-SANDBOX-001",

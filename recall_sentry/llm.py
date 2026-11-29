@@ -281,10 +281,12 @@ class KeenableSearchClient:
     def search(self, query: str) -> list[SearchResult]:
         if self.live_enabled:
             endpoint = f"{self.base_url.rstrip('/')}/v1/search"
-            self.gate.check("web_search", endpoint, {"q": query})
-            headers = {"Authorization": f"Bearer {self.api_key}"}
+            body = {"query": query, "max_results": 5, "snippet_max_length": 300}
+            self.gate.check("web_search", endpoint, body)
+            # Keenable API: POST /v1/search, key in X-API-Key (attached after PolicyGate inspection).
+            headers = {"X-API-Key": self.api_key, "Content-Type": "application/json"}
             with httpx.Client(timeout=self.timeout_seconds, transport=self.transport) as client:
-                resp = client.get(endpoint, params={"q": query}, headers=headers)
+                resp = client.post(endpoint, json=body, headers=headers)
                 resp.raise_for_status()
                 raw_bytes = resp.content
             envelope = ingest_bytes(raw_bytes, source_path=endpoint, source_type="tool_output")

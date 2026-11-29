@@ -1,4 +1,4 @@
-# Recall Sentry — build spec (Agentware 2026, Browser Agent track)
+# Receipt Sentry — build spec (Agentware 2026, Browser Agent track)
 
 One-line pitch: an unattended agent that watches a household's receipts, checks every product it owns against live U.S. safety recalls (CPSC + NHTSA), and when something you own is recalled it goes to the maker's recall portal in a browser, files the remedy claim, and leaves you a stop-using-it notice — stopping for approval before anything irreversible on a real site.
 

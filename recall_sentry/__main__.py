@@ -33,7 +33,7 @@ def _resolve_run_target(settings: Settings, target: str) -> Path:
 
 
 def _print_outcome(outcome: RunOutcome) -> None:
-    print(f"Recall Sentry [{outcome.mode.upper()}] run={outcome.run_id} status={outcome.status}")
+    print(f"Receipt Sentry [{outcome.mode.upper()}] run={outcome.run_id} status={outcome.status}")
     print(
         f"  Receipts scanned: {outcome.files_scanned} | Inventory items: {outcome.inventory_count} "
         f"(deduped: {outcome.deduplicated_count})"
@@ -69,7 +69,7 @@ def _print_outcome(outcome: RunOutcome) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="recall_sentry",
-        description="Recall Sentry — household receipt & product safety recall agent",
+        description="Receipt Sentry — household receipt & product safety recall agent",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.tail:
             return run_terminal_tail(settings)
         with DashboardServer(settings, host=args.host, port=args.port) as srv:
-            print(f"Recall Sentry Live Dashboard listening on {srv.base_url} (Ctrl+C to stop)")
+            print(f"Receipt Sentry Live Dashboard listening on {srv.base_url} (Ctrl+C to stop)")
             try:
                 while True:
                     time.sleep(0.5)

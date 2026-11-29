@@ -1,4 +1,6 @@
-# Recall Sentry
+# Receipt Sentry
+
+**Recalls, refunds & deadlines from your receipts.** (Python package and CLI: `recall_sentry`; the project was first called Recall Sentry.)
 
 **Track:** Browser Agent (Agentware 2026)
 

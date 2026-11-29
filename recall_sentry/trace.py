@@ -222,7 +222,7 @@ def format_replay(path_or_dir: Path | str) -> str:
     run_id = events[0].get("run_id", "unknown")
     chain_badge = "VERIFIED" if verification.ok else f"TAMPERED ({verification.error})"
     lines = [
-        f"=== Recall Sentry Replay | run={run_id} | events={len(events)} | chain={chain_badge} ===",
+        f"=== Receipt Sentry Replay | run={run_id} | events={len(events)} | chain={chain_badge} ===",
     ]
     for ev in events:
         seq = ev.get("seq", "?")

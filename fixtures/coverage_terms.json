@@ -1,5 +1,5 @@
 {
-  "_note": "SAMPLE terms for the demo household. Real return, price-protection and warranty policies vary by item, membership and date; Recall Sentry shows these as estimates and tells the user to check the retailer or maker. Brightside Home is a fictional sandbox retailer.",
+  "_note": "SAMPLE terms for the demo household. Real return, price-protection and warranty policies vary by item, membership and date; Receipt Sentry shows these as estimates and tells the user to check the retailer or maker. Brightside Home is a fictional sandbox retailer.",
   "retailers": {
     "brightside home": {"return_days": 30, "price_protection_days": 30, "price_check_url": "http://127.0.0.1:8766/brightside/product/{sku}", "price_adjust_url": "http://127.0.0.1:8766/brightside/price-adjust"},
     "amazon.com": {"return_days": 30},

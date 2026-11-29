@@ -1,4 +1,4 @@
-"""Recall Sentry — household receipt & product safety recall agent."""
+"""Receipt Sentry — household receipt & product safety recall agent."""
 
 from __future__ import annotations
 

@@ -1,2 +1,2 @@
 track = "Browser Agent"
-pitch = "An unattended household safety agent that watches your receipts, checks owned products and vehicles against live CPSC and NHTSA recalls, files remedy claims on sandbox portals in a headless browser, and parks external submissions for human approval."
+pitch = "Receipt Sentry: an unattended household agent that watches your receipts, checks owned products and vehicles against live CPSC and NHTSA recalls, files remedy and price-adjustment claims on sandbox portals in a headless browser, tracks return, warranty and trial deadlines, and parks external submissions for human approval."

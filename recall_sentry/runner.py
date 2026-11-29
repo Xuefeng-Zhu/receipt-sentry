@@ -88,7 +88,7 @@ def _render_notice_md(
     review_only = [m for m in product_matches if m.review_queue]
 
     lines = [
-        f"# Recall Sentry Safety Notice — `{run_id}`",
+        f"# Receipt Sentry Safety Notice — `{run_id}`",
         "",
         f"**Household:** {profile.household_name}  ",
         f"**Inventory Checked:** {inventory_count} item(s), {len(profile.vehicles)} vehicle(s)  ",
@@ -210,14 +210,14 @@ def _render_reminder_ics(
         [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//Recall Sentry//Agentware 2026//EN",
+            "PRODID:-//Receipt Sentry//Agentware 2026//EN",
             "CALSCALE:GREGORIAN",
             "BEGIN:VEVENT",
             f"UID:{run_id}@recall-sentry.local",
             f"DTSTAMP:{dtstamp}",
             f"DTSTART:{dtstart}",
             f"DTEND:{dtend}",
-            "SUMMARY:Recall Sentry: Check recall remedy / refund status",
+            "SUMMARY:Receipt Sentry: Check recall remedy / refund status",
             f"DESCRIPTION:{desc_escaped}",
             "END:VEVENT",
             *_coverage_vevents(run_id, dtstamp, coverage),
@@ -241,7 +241,7 @@ def _coverage_vevents(run_id: str, dtstamp: str, coverage: CoverageReport | None
             continue
         due = date.fromisoformat(e.deadline)
         remind = max(due - timedelta(days=3), due - timedelta(days=max(e.days_left or 0, 0)))
-        summary = f"Recall Sentry: {titles.get(e.kind, e.kind)} ({e.deadline}): {e.item_name}"
+        summary = f"Receipt Sentry: {titles.get(e.kind, e.kind)} ({e.deadline}): {e.item_name}"
         summary = summary.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;")
         out += [
             "BEGIN:VEVENT",
@@ -389,7 +389,7 @@ async def execute_pipeline(
     recall_async_transport: Any = None,
     return_on_kill: bool = False,
 ) -> RunOutcome:
-    """Execute one asynchronous, cancellable Recall Sentry pipeline run."""
+    """Execute one asynchronous, cancellable Receipt Sentry pipeline run."""
     run_id = _make_run_id(run_prefix)
     run_dir = settings.runs_dir / run_id
     run_dir.mkdir(parents=True, exist_ok=True)

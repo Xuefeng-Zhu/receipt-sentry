@@ -1,4 +1,4 @@
-// Recall Sentry dashboard — vanilla ES module, no build step.
+// Receipt Sentry dashboard — vanilla ES module, no build step.
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

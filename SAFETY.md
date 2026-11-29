@@ -1,6 +1,6 @@
 # SAFETY.md — Guardrails, Monitoring, Kill Switch & Audit Trail
 
-Recall Sentry implements four layers of runtime safety enforced directly in Python code (`recall_sentry/policy.py`, `recall_sentry/ingest.py`, `recall_sentry/browser.py`, `recall_sentry/runner.py`, `recall_sentry/trace.py`, and `recall_sentry/dashboard.py`).
+Receipt Sentry implements four layers of runtime safety enforced directly in Python code (`recall_sentry/policy.py`, `recall_sentry/ingest.py`, `recall_sentry/browser.py`, `recall_sentry/runner.py`, `recall_sentry/trace.py`, and `recall_sentry/dashboard.py`).
 
 ## 1. Central `PolicyGate` Guardrails (`recall_sentry/policy.py`)
 Every file, HTTP, LLM, search, and browser action calls `gate.check(action, target, payload)` before execution and records a `policy_check` audit event:
@@ -38,7 +38,7 @@ All external bytes are wrapped in an immutable `UntrustedContent` envelope:
 
 ## Known Limitations
 - **Receipt Format Coverage**: Deterministic text extraction targets common structured key-value, bulleted, and pipe/HTML table receipts; highly unconventional free-text layouts without an optional LLM configured may extract zero items.
-- **External Portals Require Human Submission**: By design, Recall Sentry never auto-submits forms on real manufacturer domains (`Verdict.REQUIRE_APPROVAL`) and cannot solve CAPTCHAs or log into authenticated retailer accounts.
+- **External Portals Require Human Submission**: By design, Receipt Sentry never auto-submits forms on real manufacturer domains (`Verdict.REQUIRE_APPROVAL`) and cannot solve CAPTCHAs or log into authenticated retailer accounts.
 - **CPSC Date Window in Live Mode**: Live mode sweeps the past 90 days of CPSC recalls plus per-brand `ProductName` queries to keep keyless public API latency low.
 
 ## Price adjustments and deadlines

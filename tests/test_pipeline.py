@@ -88,7 +88,7 @@ def test_end_to_end_demo_pipeline_and_cli_verify_replay(
     assert rc_replay == 0
     out = capsys.readouterr().out
     assert "VERIFY OK" in out
-    assert "Recall Sentry Replay" in out
+    assert "Receipt Sentry Replay" in out
 
 
 def test_pipeline_cancellation_marks_run_killed_in_valid_trace(tmp_path: Path) -> None:

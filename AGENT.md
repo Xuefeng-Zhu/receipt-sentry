@@ -1,10 +1,10 @@
-# AGENT.md — Recall Sentry Architecture & Autonomy Contract
+# AGENT.md — Receipt Sentry Architecture & Autonomy Contract
 
 ## Purpose
-Recall Sentry is an unattended household safety agent that ingests purchase receipts, maintains a deduplicated product and vehicle inventory, checks owned items against U.S. CPSC and NHTSA recall feeds, files remedy claims on local sandbox portals via a headless Chromium browser, and leaves plain-language stop-using-it notices and 14-day follow-up calendar reminders.
+Receipt Sentry is an unattended household safety agent that ingests purchase receipts, maintains a deduplicated product and vehicle inventory, checks owned items against U.S. CPSC and NHTSA recall feeds, files remedy claims on local sandbox portals via a headless Chromium browser, and leaves plain-language stop-using-it notices and 14-day follow-up calendar reminders.
 
 ## Triggers
-Recall Sentry runs via three entry triggers (`python -m recall_sentry ...`):
+Receipt Sentry runs via three entry triggers (`python -m recall_sentry ...`):
 1. **Unattended Inbox Watcher (`watch`)**: Polls `household/inbox/` every `WATCH_INTERVAL` seconds (default `10s`) for newly arrived receipt documents (`.eml`, `.html`, `.txt`, `.md`, `.json`, `.csv`) and launches a pipeline run automatically.
 2. **Single-Pass / Scheduled Sweep (`run --once`, `sweep`)**: Ingests any unprocessed receipts in `household/inbox/` and re-checks the entire SQLite inventory (`household/inventory.db`) and `household/profile.json` vehicles against CPSC and NHTSA recalls.
 3. **Offline Deterministic Demo (`demo`, `demo --slow`)**: Resets the demo inventory, runs against recorded fixtures and the local sandbox manufacturer portals on `127.0.0.1:8766`, and verifies the SHA-256 hash chain of `trace.jsonl`.
@@ -33,7 +33,7 @@ Every tool invocation passes through `PolicyGate.check(action, target, payload)`
 | Any payment, checkout, email, SMS, file deletion, or shell action | Hard-blocked (`Verdict.BLOCK`) | `$0` spend cap and zero external messaging |
 
 ## "Model Proposes, Code Decides"
-Recall Sentry never trusts raw LLM outputs to trigger state changes or browser actions:
+Receipt Sentry never trusts raw LLM outputs to trigger state changes or browser actions:
 1. **Offline Determinism First**: In `mock` mode (and in `live` mode when `LLM_API_KEY` is unset), extraction and matching are 100% deterministic.
 2. **Schema Validation**: When an OpenAI-compatible LLM is configured, responses must pass `validate_json_schema()` (`EXTRACTION_PROPOSAL_SCHEMA` or `MATCH_PROPOSAL_SCHEMA`).
 3. **Deterministic Grounding Re-Check**:

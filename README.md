@@ -88,6 +88,14 @@ python -m recall_sentry replay <run_dir>    # Print human-readable timeline of a
 
 ---
 
+### Example live run (real CPSC + NHTSA data, Nov 29 2026)
+
+[`traces/live-run/`](traces/live-run/) holds one unattended `run --once --mode live` over the six sample receipts:
+
+- 1 CONFIRMED product recall (CHE-US magnetic robot toys, CPSC-27096, exact ASIN match), parked for approval because cpsc.gov is not a sandbox. Keenable looked up candidate remedy pages for the approver; the agent did not open them.
+- 8 POSSIBLE matches routed to the review queue, not acted on. Two of them (a Contigo bottle and a Giro helmet) were LIKELY in an earlier live run; the matcher now downgrades a same-brand recall for a different product line, or one announced over a year before the purchase.
+- 9 NHTSA campaigns for the household's 2022 Honda Odyssey.
+
 ## Architecture
 
 ```text
@@ -130,7 +138,7 @@ python -m recall_sentry replay <run_dir>    # Print human-readable timeline of a
 
 ## Sponsor Integration Note (Keenable)
 
-`KeenableSearchClient` in [`recall_sentry/llm.py`](recall_sentry/llm.py) provides a clean manufacturer recall-portal search interface (`KEENABLE_API_KEY`) used when a recall record lacks a direct claim URL. Every search query and returned snippet/URL passes through `PolicyGate` and `UntrustedContent` wrapping; in offline `mock` mode, `fixtures/keenable_mock.json` supplies deterministic results.
+`KeenableSearchClient` in [`recall_sentry/llm.py`](recall_sentry/llm.py) provides a clean manufacturer recall-portal search interface (`KEENABLE_API_KEY`) used when a recall record lacks a direct claim URL, and, in live mode, to suggest the firm's own remedy pages when the record only links a cpsc.gov notice (logged as untrusted candidates for the approver; never opened by the agent). Every search query and returned snippet/URL passes through `PolicyGate` and `UntrustedContent` wrapping; in offline `mock` mode, `fixtures/keenable_mock.json` supplies deterministic results.
 
 ---
 

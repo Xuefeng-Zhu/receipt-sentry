@@ -21,6 +21,7 @@ All external bytes are wrapped in an immutable `UntrustedContent` envelope:
 - `_SafeHTMLSanitizer` drops HTML comments, `<script>`/`<style>`/`<template>`/`<iframe>` containers, hidden attributes (`hidden`, `aria-hidden="true"`, `input[type="hidden"]`), hidden inline CSS (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0/1px`, negative off-screen coordinates, white-on-white / matching foreground-background colors), and suspicious `alt`/`title`/`aria-label` instructions.
 - Never decodes base64 or hex blobs as instructions.
 - In Playwright, `VISIBLE_CONTROLS_JS` reads only visible `<label>` elements attached to visible controls and refuses to touch quantity, price, or payment fields.
+- Price tables are checked: if a visible row's unit price x quantity does not equal its stated total (`flagged_price_arithmetic_mismatch`), the agent withholds submission and parks for approval, even on sandbox hosts.
 
 ## 3. Live SSE Monitoring Dashboard (`recall_sentry/dashboard.py`)
 - `python -m recall_sentry dashboard` starts a threaded stdlib HTTP server on `http://127.0.0.1:8765` (with `--tail` terminal mode also available).

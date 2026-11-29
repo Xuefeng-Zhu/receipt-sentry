@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import urllib.parse
 import hashlib
 import json
 import secrets
@@ -473,6 +474,32 @@ async def execute_pipeline(
                     portal_url = hits[0].url
             if not portal_url:
                 continue
+
+            # Government notices are not claim forms: look up the firm's own recall page (Keenable)
+            # and record candidates for the human approver. The agent never navigates to them itself.
+            if search_client.live_enabled and urllib.parse.urlparse(portal_url).hostname in (
+                "cpsc.gov", "www.cpsc.gov"
+            ):
+                name = pm.item.product_name
+                if pm.item.brand and not name.lower().startswith(pm.item.brand.lower()):
+                    name = f"{pm.item.brand} {name}"
+                query = f"{name} recall remedy".strip()
+                try:
+                    hits = await asyncio.to_thread(search_client.search, query)
+                except Exception as exc:  # search is advisory; never fail the run on it
+                    hits = []
+                    trace.log("manufacturer_page_search_failed", step="search", data={"error": str(exc)[:200]})
+                candidates = [
+                    h.url for h in hits
+                    if (urllib.parse.urlparse(h.url).hostname or "").removeprefix("www.")
+                    not in ("cpsc.gov", "saferproducts.gov")
+                ][:3]
+                trace.log(
+                    "manufacturer_page_candidates",
+                    step="search",
+                    data={"recall_id": pm.recall.recall_id, "query": query, "candidates": candidates,
+                          "note": "untrusted search results; shown to the approver, not opened by the agent"},
+                )
 
             # Map recorded 127.0.0.1:8766 sandbox URLs to the active sandbox server port
             if portal_url.startswith("http://127.0.0.1:8766"):

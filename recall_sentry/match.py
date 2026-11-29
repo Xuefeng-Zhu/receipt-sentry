@@ -215,6 +215,53 @@ def _product_type_overlap(item: ExtractedItem, recall: RecallNotice) -> list[str
     return sorted(item_toks & recall_toks)
 
 
+
+_AUDIENCE_WORDS = {"kids", "kid", "youth", "children", "childrens", "child", "baby", "babies",
+                   "toddler", "toddlers", "infant", "infants", "adult", "adults", "brand", "brands"}
+STALE_RECALL_DAYS = 365
+
+
+def _parse_day(raw: str):
+    from datetime import date
+    m = re.search(r"(\d{4})-(\d{2})-(\d{2})", raw or "")
+    if not m:
+        return None
+    try:
+        return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    except ValueError:
+        return None
+
+
+def _product_line_conflict(item: ExtractedItem, recall: RecallNotice) -> str:
+    """Return the recalled product line name when it clearly differs from the item's.
+
+    For each recalled product name that contains the item's brand, the first
+    distinctive word after the brand is its product line ("Giro Merit").
+    If every such line word is missing from the item's name, the item is a
+    different product from the same brand.
+    """
+    brand_toks = _norm_brand_tokens(item.brand)
+    if not brand_toks:
+        return ""
+    item_toks = _product_tokens(item.product_name) | _product_tokens(item.model)
+    lines: list[str] = []
+    for name in (*recall.product_names, recall.title):
+        words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", name.lower())
+        idx = next((i for i, w in enumerate(words) if w in brand_toks or w.replace("-", "") in brand_toks), -1)
+        if idx < 0:
+            continue
+        nxt = next(
+            (w for w in words[idx + 1:] if len(w) >= 3 and w not in STOPWORDS and w not in _AUDIENCE_WORDS),
+            "",
+        )
+        if not nxt:
+            continue
+        if nxt in item_toks or nxt.rstrip("s") in item_toks:
+            return ""  # at least one recalled line matches the item
+        lines.append(nxt)
+    return lines[0] if lines else ""
+
+
 def score_item_against_recall(item: ExtractedItem, recall: RecallNotice) -> RecallMatch:
     """Deterministic scoring of an inventory item against a CPSC recall notice."""
     item_ids = _item_identifiers(item)
@@ -239,11 +286,19 @@ def score_item_against_recall(item: ExtractedItem, recall: RecallNotice) -> Reca
         tier = ConfidenceTier.CONFIRMED
         score = 0.98 if brand_hit else 0.95
         reason = f"Exact product identifier match: {', '.join(shared_display)}"
-    elif brand_hit and type_overlap and not has_model_conflict:
+    elif brand_hit and type_overlap and not has_model_conflict and not _product_line_conflict(item, recall):
         tier = ConfidenceTier.LIKELY
         score = min(0.89, 0.76 + 0.04 * len(type_overlap))
         reason = (
             f"Brand '{brand_hit}' + product type agreement ({', '.join(type_overlap[:4])})"
+        )
+    elif brand_hit and type_overlap and _product_line_conflict(item, recall):
+        line = _product_line_conflict(item, recall)
+        tier = ConfidenceTier.POSSIBLE
+        score = 0.56
+        reason = (
+            f"Brand '{brand_hit}' + product type agree, but the recalled product line '{line}' "
+            f"is not in the item name '{item.product_name}'"
         )
     elif brand_hit and has_model_conflict:
         tier = ConfidenceTier.POSSIBLE
@@ -267,6 +322,20 @@ def score_item_against_recall(item: ExtractedItem, recall: RecallNotice) -> Reca
             reason="No identifier or brand+product match",
             recall=recall,
             item=item,
+        )
+
+    # A recall announced long before the purchase rarely covers a new unit: downgrade to review.
+    bought, announced = _parse_day(item.purchase_date), _parse_day(recall.recall_date)
+    if (
+        tier is ConfidenceTier.LIKELY
+        and bought and announced
+        and (bought - announced).days > STALE_RECALL_DAYS
+    ):
+        tier = ConfidenceTier.POSSIBLE
+        score = min(score, 0.58)
+        reason = (
+            f"{reason}; but the recall ({announced.isoformat()}) predates the purchase "
+            f"({bought.isoformat()}) by over a year"
         )
 
     # Safety rule: broken / untrusted receipt records NEVER auto-execute actions; route to review!
